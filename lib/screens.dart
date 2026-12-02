@@ -58,14 +58,23 @@ Widget proBadge(BuildContext context) {
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(12),
       boxShadow: [
-        BoxShadow(color: const Color(0xFFF59E0B).withValues(alpha: 0.28), blurRadius: 6, offset: const Offset(0, 2)),
+        BoxShadow(
+          color: const Color(0xFFF59E0B).withValues(alpha: 0.28),
+          blurRadius: 6,
+          offset: const Offset(0, 2),
+        ),
       ],
     ),
     child: const Text(
       'PRO',
-      style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.6),
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: 10,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 0.6,
+      ),
     ),
   );
 }
@@ -137,6 +146,7 @@ Widget section(
   IconData icon = Icons.tune_rounded,
   Color? accentColor,
   Widget? trailing,
+  bool showHeaderIcon = true,
 }) {
   final colors = Theme.of(context).colorScheme;
   final accent = accentColor ?? colors.primary;
@@ -149,15 +159,17 @@ Widget section(
           padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
           child: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
+              if (showHeaderIcon) ...[
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: accent, size: 17),
                 ),
-                child: Icon(icon, color: accent, size: 17),
-              ),
-              const SizedBox(width: 10),
+                const SizedBox(width: 10),
+              ],
               Expanded(
                 child: Text(
                   title,
@@ -170,7 +182,7 @@ Widget section(
         ),
         Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(12),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.18 : 0.03),
@@ -182,7 +194,7 @@ Widget section(
           child: Material(
             color: colors.surface,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(12),
               side: BorderSide(color: colors.outlineVariant),
             ),
             clipBehavior: Clip.antiAlias,
@@ -262,7 +274,7 @@ class PrivacyPage extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.circular(28),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(Icons.verified_user_rounded, size: 52, color: colors.primary),
               ),
@@ -385,28 +397,22 @@ class _SetupPageState extends State<SetupPage> {
     final s = widget.s;
     final colors = Theme.of(context).colorScheme;
     final totalSteps = needsLocalNetworkPermission ? 3 : 2;
-    final doneSteps =
-        (needsLocalNetworkPermission ? (networkOK ? 1 : 0) : 0) +
+    final doneSteps = (needsLocalNetworkPermission ? (networkOK ? 1 : 0) : 0) +
         ((notificationsOK || notificationsSkipped) ? 1 : 0) +
         (s.uploadFolder != null ? 1 : 0);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(tr(s, 'setup'), style: const TextStyle(fontWeight: FontWeight.w800)),
-      ),
+      appBar: AppBar(title: Text(tr(s, 'setup'), style: const TextStyle(fontWeight: FontWeight.w800))),
       body: pageList([
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [
-                colors.primaryContainer.withValues(alpha: 0.75),
-                colors.secondaryContainer.withValues(alpha: 0.55),
-              ],
+              colors: [colors.primaryContainer.withValues(alpha: 0.75), colors.secondaryContainer.withValues(alpha: 0.55)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(color: colors.primary.withValues(alpha: 0.2)),
           ),
           child: Column(
@@ -435,7 +441,7 @@ class _SetupPageState extends State<SetupPage> {
               ),
               const SizedBox(height: 14),
               ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(12),
                 child: LinearProgressIndicator(value: totalSteps == 0 ? 1 : doneSteps / totalSteps, minHeight: 8),
               ),
             ],
@@ -479,7 +485,9 @@ class _SetupPageState extends State<SetupPage> {
                       ? tr(s, 'skipped')
                       : tr(s, 'notificationOptional'),
                 ),
-                trailing: notificationsOK ? const Icon(Icons.check_rounded, color: AppTheme.successColor) : null,
+                trailing: notificationsOK
+                    ? const Icon(Icons.check_rounded, color: AppTheme.successColor)
+                    : null,
               ),
               if (!notificationsOK)
                 Padding(
@@ -494,7 +502,10 @@ class _SetupPageState extends State<SetupPage> {
                         ),
                         const SizedBox(width: 8),
                       ],
-                      FilledButton.tonal(onPressed: () => _grant('notification'), child: Text(tr(s, 'grant'))),
+                      FilledButton.tonal(
+                        onPressed: () => _grant('notification'),
+                        child: Text(tr(s, 'grant')),
+                      ),
                     ],
                   ),
                 ),
@@ -528,7 +539,10 @@ class _SetupPageState extends State<SetupPage> {
           const Divider(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-            child: Text('${tr(s, 'share')} (${tr(s, 'optional')})', style: Theme.of(context).textTheme.labelLarge),
+            child: Text(
+              '${tr(s, 'share')} (${tr(s, 'optional')})',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
           ),
           ...s.shares.map(
             (e) => ListTile(
@@ -586,9 +600,7 @@ class _SetupPageState extends State<SetupPage> {
             leading: iconBadge(context, Icons.person_outline_rounded),
             title: Row(
               children: [
-                Expanded(
-                  child: Text(tr(s, 'user'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                ),
+                Expanded(child: Text(tr(s, 'user'), style: const TextStyle(fontWeight: FontWeight.w600))),
                 proBadge(context),
               ],
             ),
@@ -608,13 +620,13 @@ class _SetupPageState extends State<SetupPage> {
             leading: iconBadge(context, Icons.password_rounded),
             title: Row(
               children: [
-                Expanded(
-                  child: Text(tr(s, 'password'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                ),
+                Expanded(child: Text(tr(s, 'password'), style: const TextStyle(fontWeight: FontWeight.w600))),
                 proBadge(context),
               ],
             ),
-            subtitle: Text(s.isPro ? (passwordOK ? '••••••••' : tr(s, 'required')) : AppState.defaultPassword),
+            subtitle: Text(
+              s.isPro ? (passwordOK ? '••••••••' : tr(s, 'required')) : AppState.defaultPassword,
+            ),
             trailing: s.isPro ? const Icon(Icons.edit_outlined) : const Icon(Icons.lock_outline, size: 18),
             onTap: () async {
               if (!s.isPro) {
@@ -645,19 +657,32 @@ class _SetupPageState extends State<SetupPage> {
             trailing: IconButton(onPressed: s.refresh, icon: const Icon(Icons.refresh_rounded)),
           ),
         ], icon: Icons.wifi_rounded),
-        FilledButton.icon(icon: const Icon(Icons.check_rounded), label: Text(tr(s, 'continue')), onPressed: _finish),
+        FilledButton.icon(
+          icon: const Icon(Icons.check_rounded),
+          label: Text(tr(s, 'continue')),
+          onPressed: _finish,
+        ),
       ]),
     );
   }
 }
 
-class DashboardPage extends StatelessWidget {
+class DashboardPage extends StatefulWidget {
   final AppState s;
 
   const DashboardPage(this.s, {super.key});
 
   @override
+  State<DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<DashboardPage> {
+  bool showQr = false;
+  bool showPassword = false;
+
+  @override
   Widget build(BuildContext context) {
+    final s = widget.s;
     final colors = Theme.of(context).colorScheme;
     final status = s.starting
         ? tr(s, 'starting')
@@ -675,27 +700,28 @@ class DashboardPage extends StatelessWidget {
         Card(
           color: colors.errorContainer,
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Icon(Icons.warning_amber_rounded, color: colors.onErrorContainer),
+                    Icon(Icons.warning_amber_rounded, color: colors.onErrorContainer, size: 18),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         tr(s, 'accessRevoked'),
-                        style: Theme.of(
-                          context,
-                        ).textTheme.titleMedium?.copyWith(color: colors.onErrorContainer, fontWeight: FontWeight.w800),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: colors.onErrorContainer,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Text(s.revokedNames.join(', '), style: TextStyle(color: colors.onErrorContainer)),
-                const SizedBox(height: 10),
+                const SizedBox(height: 4),
+                Text(s.revokedNames.join(', '), style: TextStyle(color: colors.onErrorContainer, fontSize: 12)),
+                const SizedBox(height: 8),
                 FilledButton.tonal(
                   onPressed: () async {
                     await s.chooseUploadFolder();
@@ -703,56 +729,50 @@ class DashboardPage extends StatelessWidget {
                   },
                   child: Text(tr(s, 'reselectFolder')),
                 ),
-                const SizedBox(height: 6),
-                Text(tr(s, 'recoveryHint'), style: Theme.of(context).textTheme.bodySmall),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
       ],
       Container(
         decoration: BoxDecoration(
           gradient: s.running
               ? LinearGradient(
-                  colors: [AppTheme.successColor.withValues(alpha: 0.12), colors.surface],
+                  colors: [
+                    AppTheme.successColor.withValues(alpha: 0.12),
+                    colors.surface,
+                  ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 )
               : null,
           color: s.running ? null : colors.surface,
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: s.running ? AppTheme.successColor.withValues(alpha: 0.45) : colors.outlineVariant,
             width: s.running ? 1.5 : 1,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: (s.running ? AppTheme.successColor : Colors.black).withValues(alpha: 0.06),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
-            ),
-          ],
         ),
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: statusColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
                     s.running ? Icons.wifi_tethering_rounded : Icons.portable_wifi_off_rounded,
                     color: statusColor,
-                    size: 24,
+                    size: 20,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -760,30 +780,17 @@ class DashboardPage extends StatelessWidget {
                       Row(
                         children: [
                           Container(
-                            width: 9,
-                            height: 9,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: statusColor,
-                              boxShadow: s.running
-                                  ? [
-                                      BoxShadow(
-                                        color: AppTheme.successColor.withValues(alpha: 0.5),
-                                        blurRadius: 8,
-                                        spreadRadius: 2,
-                                      ),
-                                    ]
-                                  : null,
-                            ),
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(shape: BoxShape.circle, color: statusColor),
                           ),
-                          const SizedBox(width: 7),
+                          const SizedBox(width: 6),
                           Text(
                             status,
-                            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 2),
                       Text(
                         s.running
                             ? (s.ftpsStatus ? tr(s, 'encrypted') : tr(s, 'plaintext'))
@@ -794,10 +801,10 @@ class DashboardPage extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: isAppActive ? colors.primaryContainer : colors.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     isAppActive ? tr(s, 'proEdition') : tr(s, 'free'),
@@ -809,99 +816,222 @@ class DashboardPage extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: colors.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: colors.outlineVariant),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.link_rounded, color: colors.primary, size: 20),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  if (s.availableIps.isNotEmpty) ...[
+                    Row(
                       children: [
+                        Icon(Icons.lan_outlined, size: 15, color: colors.onSurfaceVariant),
+                        const SizedBox(width: 6),
                         Text(
-                          tr(s, 'address'),
+                          tr(s, 'networkInterface'),
                           style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
                         ),
-                        const SizedBox(height: 2),
-                        SelectableText(
-                          s.running ? s.address : '—',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, fontFamily: 'monospace'),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              isExpanded: true,
+                              isDense: true,
+                              alignment: AlignmentDirectional.centerEnd,
+                              value: s.effectiveIp,
+                              items: s.availableIps
+                                  .map(
+                                    (item) => DropdownMenuItem<String>(
+                                      value: item['ip'],
+                                      child: Text(
+                                        '${item['label']} · ${item['ip']}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) s.selectIp(v);
+                              },
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  if (s.running)
-                    IconButton.filledTonal(
-                      tooltip: tr(s, 'copy'),
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: s.address));
-                        notice(context, tr(s, 'copy'));
-                      },
-                      icon: const Icon(Icons.copy_rounded, size: 18),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Divider(height: 1),
                     ),
+                  ],
+                  Text(
+                    tr(s, 'address'),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 2),
+                  SelectableText(
+                    s.running ? (s.address.isNotEmpty ? s.address : s.effectiveIp) : '—',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                  if (s.running && s.address.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            onPressed: () {
+                              Clipboard.setData(ClipboardData(text: s.address));
+                              notice(context, tr(s, 'copy'));
+                            },
+                            icon: const Icon(Icons.copy_rounded, size: 16),
+                            label: Text(tr(s, 'copy'), style: const TextStyle(fontSize: 13)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                              visualDensity: VisualDensity.compact,
+                              backgroundColor: showQr ? colors.primary : null,
+                              foregroundColor: showQr ? colors.onPrimary : null,
+                            ),
+                            onPressed: () => setState(() => showQr = !showQr),
+                            icon: const Icon(Icons.qr_code_2_rounded, size: 17),
+                            label: const Text('QR', style: TextStyle(fontSize: 13)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (showQr && s.running && s.address.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: colors.outlineVariant),
+                        ),
+                        child: QrImageView(data: s.address, size: 140, backgroundColor: Colors.white),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
-            if (s.running && s.address.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: colors.outlineVariant),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: QrImageView(data: s.address, size: 152, backgroundColor: Colors.white),
+            if (s.running) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colors.outlineVariant),
                 ),
+                child: s.anonymous
+                    ? Row(
+                        children: [
+                          Icon(Icons.no_accounts_outlined, size: 16, color: colors.onSurfaceVariant),
+                          const SizedBox(width: 8),
+                          Text(
+                            tr(s, 'readOnly'),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                          ),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          Icon(Icons.key_rounded, size: 16, color: colors.primary),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${tr(s, 'user')}: ${s.username}',
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                Row(
+                                  children: [
+                                    Text(
+                                      '${tr(s, 'password')}: ',
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    Flexible(
+                                      child: Text(
+                                        showPassword ? s.activePassword : '••••••••',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                          color: colors.onSurfaceVariant,
+                                          fontWeight: showPassword ? FontWeight.w600 : FontWeight.normal,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: showPassword ? 'Hide' : 'Show',
+                            onPressed: () => setState(() => showPassword = !showPassword),
+                            icon: Icon(showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 18),
+                          ),
+                        ],
+                      ),
               ),
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Icon(
                   s.ftps ? Icons.enhanced_encryption_rounded : Icons.lock_open_rounded,
-                  size: 16,
+                  size: 14,
                   color: s.ftps ? AppTheme.successColor : colors.onSurfaceVariant,
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  s.ftps ? tr(s, 'encrypted') : tr(s, 'plaintext'),
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: colors.onSurfaceVariant),
-                ),
-                const Spacer(),
-                Icon(Icons.group_outlined, size: 16, color: colors.onSurfaceVariant),
                 const SizedBox(width: 5),
                 Text(
+                  s.ftps ? tr(s, 'encrypted') : tr(s, 'plaintext'),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                ),
+                const Spacer(),
+                Icon(Icons.group_outlined, size: 14, color: colors.onSurfaceVariant),
+                const SizedBox(width: 4),
+                Text(
                   '${tr(s, 'maxClients')}: ${s.maxClients}',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: colors.onSurfaceVariant),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: s.running ? AppTheme.errorColor : colors.primary,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
                 icon: Icon(s.running ? Icons.stop_rounded : Icons.play_arrow_rounded),
                 onPressed: s.starting
@@ -930,16 +1060,19 @@ class DashboardPage extends StatelessWidget {
               ),
             ),
             if (s.lastError.isNotEmpty) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: colors.errorContainer, borderRadius: BorderRadius.circular(14)),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: colors.errorContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Row(
                   children: [
-                    Icon(Icons.error_outline_rounded, color: colors.onErrorContainer, size: 18),
+                    Icon(Icons.error_outline_rounded, color: colors.onErrorContainer, size: 16),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(s.lastError, style: TextStyle(color: colors.onErrorContainer, fontSize: 13)),
+                      child: Text(s.lastError, style: TextStyle(color: colors.onErrorContainer, fontSize: 12)),
                     ),
                   ],
                 ),
@@ -948,95 +1081,67 @@ class DashboardPage extends StatelessWidget {
           ],
         ),
       ),
+      const SizedBox(height: 10),
+      Row(
+        children: [
+          Expanded(child: _statCard(context, Icons.devices_rounded, tr(s, 'connected'), '${s.clientsCount}', colors.primary)),
+          const SizedBox(width: 8),
+          Expanded(child: _statCard(context, Icons.swap_vert_rounded, tr(s, 'transfers'), '${s.liveTransfers.length}', colors.secondary)),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: _statTile(context, Icons.upload_rounded, tr(s, 'uploaded'), sizeText(s.totalUploaded), AppTheme.successColor),
+              ),
+              Container(
+                width: 1,
+                height: 32,
+                margin: const EdgeInsets.symmetric(horizontal: 10),
+                color: colors.outlineVariant,
+              ),
+              Expanded(
+                child: _statTile(context, Icons.download_rounded, tr(s, 'downloaded'), sizeText(s.totalDownloaded), const Color(0xFF8B5CF6)),
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              Icon(Icons.speed_rounded, color: colors.secondary, size: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '${sizeText(s.uploadRate)}/s ↑  ·  ${sizeText(s.downloadRate)}/s ↓',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              Text(
+                '${Duration(milliseconds: s.sessionElapsedMs).inMinutes} min',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+      ),
       const SizedBox(height: 14),
-      Card(
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          leading: iconBadge(context, Icons.drive_folder_upload_rounded),
-          title: Text(tr(s, 'uploadFolder'), style: const TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: Text(s.uploadFolder?.name ?? tr(s, 'notSet')),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () async {
-            await s.chooseUploadFolder();
-          },
-        ),
-      ),
-      const SizedBox(height: 12),
-      Row(
-        children: [
-          Expanded(
-            child: _statCard(context, Icons.devices_rounded, tr(s, 'connected'), '${s.clientsCount}', colors.primary),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: _statCard(
-              context,
-              Icons.swap_vert_rounded,
-              tr(s, 'transfers'),
-              '${s.liveTransfers.length}',
-              colors.secondary,
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 10),
-      Row(
-        children: [
-          Expanded(
-            child: _statCard(
-              context,
-              Icons.upload_rounded,
-              tr(s, 'uploaded'),
-              sizeText(s.totalUploaded),
-              AppTheme.successColor,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: _statCard(
-              context,
-              Icons.download_rounded,
-              tr(s, 'downloaded'),
-              sizeText(s.totalDownloaded),
-              const Color(0xFF8B5CF6),
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 10),
-      Card(
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          leading: iconBadge(context, Icons.speed_rounded, color: colors.secondary),
-          title: Text(
-            '${sizeText(s.uploadRate)}/s ↑  ·  ${sizeText(s.downloadRate)}/s ↓',
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          subtitle: Text('${tr(s, 'sessionDuration')}: ${Duration(milliseconds: s.sessionElapsedMs).inMinutes} min'),
-        ),
-      ),
-      const SizedBox(height: 18),
-      Row(
-        children: [
-          iconBadge(context, Icons.sync_alt_rounded, size: 18),
-          const SizedBox(width: 10),
-          Text(
-            tr(s, 'transfers'),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-          ),
-        ],
-      ),
-      const SizedBox(height: 10),
+      Text(tr(s, 'transfers'), style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 6),
       if (s.liveTransfers.isEmpty)
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                Icon(Icons.swap_horiz_rounded, size: 32, color: colors.outline),
-                const SizedBox(height: 6),
-                Text('—', style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: colors.onSurfaceVariant)),
-              ],
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Center(
+              child: Text('—', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant)),
             ),
           ),
         ),
@@ -1047,39 +1152,40 @@ class DashboardPage extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8),
           child: Card(
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      iconBadge(
-                        context,
+                      Icon(
                         e['direction'] == 'upload' ? Icons.upload_rounded : Icons.download_rounded,
                         color: e['direction'] == 'upload' ? AppTheme.successColor : colors.primary,
+                        size: 18,
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           (e['filename'] ?? '').toString(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                         ),
                       ),
                       IconButton(
+                        visualDensity: VisualDensity.compact,
                         tooltip: tr(s, 'cancelTransfer'),
-                        icon: const Icon(Icons.cancel_outlined),
+                        icon: const Icon(Icons.cancel_outlined, size: 18),
                         onPressed: () => s.cancel(item.key),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: LinearProgressIndicator(value: size > 0 ? (bytes / size).clamp(0, 1) : null, minHeight: 7),
+                    borderRadius: BorderRadius.circular(12),
+                    child: LinearProgressIndicator(value: size > 0 ? (bytes / size).clamp(0, 1) : null, minHeight: 5),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   Text(
                     '${e['direction']} · ${sizeText(bytes)}${size > 0 ? ' / ${sizeText(size)}' : ''} · '
                     '${sizeText((e['speedBytesPerSecond'] as num?) ?? 0)}/s',
@@ -1094,23 +1200,76 @@ class DashboardPage extends StatelessWidget {
     ]);
   }
 
+  Widget _statTile(BuildContext c, IconData icon, String title, String value, Color accent) {
+    final colors = Theme.of(c).colorScheme;
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: accent, size: 18),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(c).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _statCard(BuildContext c, IconData icon, String title, String value, Color accent) {
     final colors = Theme.of(c).colorScheme;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
           children: [
-            iconBadge(c, icon, color: accent),
-            const SizedBox(height: 12),
-            Text(value, style: Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 2),
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(c).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: accent, size: 18),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(c).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -1212,9 +1371,7 @@ class ServerPage extends StatelessWidget {
           leading: iconBadge(context, Icons.account_circle_outlined),
           title: Row(
             children: [
-              Expanded(
-                child: Text(tr(s, 'user'), style: const TextStyle(fontWeight: FontWeight.w600)),
-              ),
+              Expanded(child: Text(tr(s, 'user'), style: const TextStyle(fontWeight: FontWeight.w600))),
               proBadge(context),
             ],
           ),
@@ -1233,9 +1390,7 @@ class ServerPage extends StatelessWidget {
           leading: iconBadge(context, Icons.key_rounded),
           title: Row(
             children: [
-              Expanded(
-                child: Text(tr(s, 'password'), style: const TextStyle(fontWeight: FontWeight.w600)),
-              ),
+              Expanded(child: Text(tr(s, 'password'), style: const TextStyle(fontWeight: FontWeight.w600))),
               proBadge(context),
             ],
           ),
@@ -1317,9 +1472,7 @@ class ServerPage extends StatelessWidget {
           leading: iconBadge(context, Icons.people_outline_rounded),
           title: Row(
             children: [
-              Expanded(
-                child: Text(tr(s, 'extraUsers'), style: const TextStyle(fontWeight: FontWeight.w600)),
-              ),
+              Expanded(child: Text(tr(s, 'extraUsers'), style: const TextStyle(fontWeight: FontWeight.w600))),
               proBadge(context),
             ],
           ),
@@ -1338,7 +1491,7 @@ class ServerPage extends StatelessWidget {
         ListTile(
           leading: iconBadge(context, Icons.drive_folder_upload_rounded),
           title: Text(tr(s, 'uploadFolder'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(s.uploadFolder == null ? tr(s, 'notSet') : '${s.uploadFolder!.name} · /Uploads'),
+          subtitle: Text(s.uploadFolder == null ? tr(s, 'notSet') : s.uploadFolder!.name),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () async {
             try {
@@ -1366,7 +1519,10 @@ class ServerPage extends StatelessWidget {
       ], icon: Icons.drive_folder_upload_rounded),
       section(context, tr(s, 'share'), [
         if (s.shares.isEmpty)
-          ListTile(leading: iconBadge(context, Icons.folder_off_outlined), title: Text(tr(s, 'noShares'))),
+          ListTile(
+            leading: iconBadge(context, Icons.folder_off_outlined),
+            title: Text(tr(s, 'noShares')),
+          ),
         ...s.shares.map(
           (e) => ListTile(
             leading: iconBadge(context, e.tree ? Icons.folder_rounded : Icons.insert_drive_file_rounded),
@@ -1425,9 +1581,7 @@ class ServerPage extends StatelessWidget {
             ),
             title: Row(
               children: [
-                Expanded(
-                  child: Text(tr(s, 'op_$name'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                ),
+                Expanded(child: Text(tr(s, 'op_$name'), style: const TextStyle(fontWeight: FontWeight.w600))),
                 if (!isBasic) proBadge(context),
               ],
             ),
@@ -1455,9 +1609,7 @@ class ServerPage extends StatelessWidget {
           leading: iconBadge(context, Icons.verified_outlined),
           title: Row(
             children: [
-              Expanded(
-                child: Text(tr(s, 'allowedCidrs'), style: const TextStyle(fontWeight: FontWeight.w600)),
-              ),
+              Expanded(child: Text(tr(s, 'allowedCidrs'), style: const TextStyle(fontWeight: FontWeight.w600))),
               proBadge(context),
             ],
           ),
@@ -1505,9 +1657,7 @@ class ServerPage extends StatelessWidget {
           leading: iconBadge(context, Icons.file_copy_outlined),
           title: Row(
             children: [
-              Expanded(
-                child: Text(tr(s, 'overwrite'), style: const TextStyle(fontWeight: FontWeight.w600)),
-              ),
+              Expanded(child: Text(tr(s, 'overwrite'), style: const TextStyle(fontWeight: FontWeight.w600))),
               proBadge(context),
             ],
           ),
@@ -1594,14 +1744,14 @@ class _DevicesPageState extends State<DevicesPage> {
                 children: [
                   Container(
                     padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(color: colors.surfaceContainerHigh, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerHigh,
+                      shape: BoxShape.circle,
+                    ),
                     child: Icon(Icons.devices_other_rounded, size: 32, color: colors.outline),
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    tr(s, 'noClients'),
-                    style: TextStyle(color: colors.onSurfaceVariant, fontWeight: FontWeight.w500),
-                  ),
+                  Text(tr(s, 'noClients'), style: TextStyle(color: colors.onSurfaceVariant, fontWeight: FontWeight.w500)),
                 ],
               ),
             ),
@@ -1663,41 +1813,45 @@ class _DevicesPageState extends State<DevicesPage> {
             if (!snap.hasData) return const Center(child: CircularProgressIndicator());
             if (snap.data!.isEmpty) return const Card(child: ListTile(title: Text('No previous sessions')));
             return Column(
-              children: snap.data!.map((e) {
-                final active = e['ended'] == null;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Card(
-                    child: ListTile(
-                      leading: iconBadge(
-                        context,
-                        Icons.history_rounded,
-                        color: active ? AppTheme.successColor : colors.outline,
-                      ),
-                      title: Text(
-                        '${e['ip'] ?? ''} · ${e['username'] ?? 'guest'}',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(moment(s, (e['started'] as num?)?.toInt() ?? 0)),
-                      trailing: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: (active ? AppTheme.successColor : colors.outline).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          active ? tr(s, 'running') : tr(s, 'stopped'),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: active ? AppTheme.successColor : colors.onSurfaceVariant,
-                            fontWeight: FontWeight.w700,
+              children: snap.data!
+                  .map(
+                    (e) {
+                      final active = e['ended'] == null;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Card(
+                          child: ListTile(
+                            leading: iconBadge(
+                              context,
+                              Icons.history_rounded,
+                              color: active ? AppTheme.successColor : colors.outline,
+                            ),
+                            title: Text(
+                              '${e['ip'] ?? ''} · ${e['username'] ?? 'guest'}',
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            subtitle: Text(moment(s, (e['started'] as num?)?.toInt() ?? 0)),
+                            trailing: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: (active ? AppTheme.successColor : colors.outline).withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                active ? tr(s, 'running') : tr(s, 'stopped'),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: active ? AppTheme.successColor : colors.onSurfaceVariant,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
+                      );
+                    },
+                  )
+                  .toList(),
             );
           },
         ),
@@ -1763,7 +1917,10 @@ class _LogsPageState extends State<LogsPage> {
           Expanded(
             child: TextField(
               controller: searchController,
-              decoration: InputDecoration(hintText: tr(s, 'search'), prefixIcon: const Icon(Icons.search_rounded)),
+              decoration: InputDecoration(
+                hintText: tr(s, 'search'),
+                prefixIcon: const Icon(Icons.search_rounded),
+              ),
               onSubmitted: (_) {
                 offset = 0;
                 reload();
@@ -1904,7 +2061,10 @@ class _LogsPageState extends State<LogsPage> {
                   children: [
                     Container(
                       padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(color: colors.surfaceContainerHigh, shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerHigh,
+                        shape: BoxShape.circle,
+                      ),
                       child: Icon(Icons.receipt_long_rounded, size: 32, color: colors.outline),
                     ),
                     const SizedBox(height: 10),
@@ -1916,58 +2076,60 @@ class _LogsPageState extends State<LogsPage> {
           }
           return Column(
             children: [
-              ...entries.map((e) {
-                final res = (e['result'] ?? '').toString();
-                final isErr = res == 'error' || res == 'denied';
-                final isOk = res == 'ok';
-                final badgeColor = isErr
-                    ? AppTheme.errorColor
-                    : isOk
-                    ? AppTheme.successColor
-                    : colors.primary;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Card(
-                    child: ListTile(
-                      leading: iconBadge(
-                        context,
-                        isErr ? Icons.error_outline_rounded : Icons.info_outline_rounded,
-                        color: badgeColor,
-                      ),
-                      title: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${e['type'] ?? 'Event'}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                          if (res.isNotEmpty)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: badgeColor.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
+              ...entries.map(
+                (e) {
+                  final res = (e['result'] ?? '').toString();
+                  final isErr = res == 'error' || res == 'denied';
+                  final isOk = res == 'ok';
+                  final badgeColor = isErr
+                      ? AppTheme.errorColor
+                      : isOk
+                      ? AppTheme.successColor
+                      : colors.primary;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Card(
+                      child: ListTile(
+                        leading: iconBadge(
+                          context,
+                          isErr ? Icons.error_outline_rounded : Icons.info_outline_rounded,
+                          color: badgeColor,
+                        ),
+                        title: Row(
+                          children: [
+                            Expanded(
                               child: Text(
-                                res.toUpperCase(),
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: badgeColor),
+                                '${e['type'] ?? 'Event'}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.w700),
                               ),
                             ),
-                        ],
+                            if (res.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: badgeColor.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  res.toUpperCase(),
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: badgeColor),
+                                ),
+                              ),
+                          ],
+                        ),
+                        subtitle: Text(
+                          '${moment(s, (e['time'] as num?)?.toInt() ?? 0)}\n${e['ip'] ?? ''} ${e['message'] ?? ''}',
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        isThreeLine: true,
                       ),
-                      subtitle: Text(
-                        '${moment(s, (e['time'] as num?)?.toInt() ?? 0)}\n${e['ip'] ?? ''} ${e['message'] ?? ''}',
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      isThreeLine: true,
                     ),
-                  ),
-                );
-              }),
+                  );
+                },
+              ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -2006,11 +2168,9 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return pageList([
       section(context, tr(s, 'appearance'), [
         ListTile(
-          leading: iconBadge(context, Icons.palette_outlined),
           title: Text(tr(s, 'theme'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(tr(s, s.themeMode)),
           trailing: DropdownButton<String>(
@@ -2021,10 +2181,8 @@ class SettingsPage extends StatelessWidget {
             },
           ),
         ),
-      ], icon: Icons.palette_outlined),
-      section(context, tr(s, 'language'), [
+        const Divider(indent: 16, endIndent: 16),
         ListTile(
-          leading: iconBadge(context, Icons.translate_rounded),
           title: Text(tr(s, 'language'), style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: DropdownButton<String>(
             value: s.language,
@@ -2039,10 +2197,8 @@ class SettingsPage extends StatelessWidget {
             },
           ),
         ),
-      ], icon: Icons.language_rounded),
-      section(context, '${tr(s, 'date')} / ${tr(s, 'clock')}', [
+        const Divider(indent: 16, endIndent: 16),
         ListTile(
-          leading: iconBadge(context, Icons.calendar_today_outlined),
           title: Text(tr(s, 'date'), style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: DropdownButton<String>(
             value: s.dateFormat,
@@ -2056,9 +2212,8 @@ class SettingsPage extends StatelessWidget {
             },
           ),
         ),
-        const Divider(indent: 66, endIndent: 12),
+        const Divider(indent: 16, endIndent: 16),
         ListTile(
-          leading: iconBadge(context, Icons.schedule_rounded),
           title: Text(tr(s, 'clock'), style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: DropdownButton<String>(
             value: s.timeFormat,
@@ -2071,18 +2226,16 @@ class SettingsPage extends StatelessWidget {
             },
           ),
         ),
-      ], icon: Icons.access_time_rounded),
+      ], showHeaderIcon: false),
       section(context, tr(s, 'lock'), [
         ListTile(
-          leading: iconBadge(context, Icons.lock_outline_rounded),
           title: Text(tr(s, s.hasPin ? 'changePin' : 'setPin'), style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PinEditPage(s, replace: s.hasPin))),
         ),
         if (s.hasPin) ...[
-          const Divider(indent: 66, endIndent: 12),
+          const Divider(indent: 16, endIndent: 16),
           ListTile(
-            leading: iconBadge(context, Icons.lock_open_rounded, color: AppTheme.errorColor),
             title: Text(tr(s, 'deletePin'), style: const TextStyle(fontWeight: FontWeight.w600)),
             onTap: () async {
               if (await confirm(context, 'Remove the application PIN?', s)) {
@@ -2096,30 +2249,20 @@ class SettingsPage extends StatelessWidget {
             },
           ),
         ],
-      ], icon: Icons.lock_outline_rounded),
+      ], showHeaderIcon: false),
       section(context, tr(s, 'general'), [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ListTile(
-              leading: iconBadge(
-                context,
-                s.notificationGranted ? Icons.notifications_active_rounded : Icons.notifications_off_outlined,
-                color: s.notificationGranted ? AppTheme.successColor : AppTheme.infoColor,
-              ),
               title: Text(tr(s, 'notification'), style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(s.notificationGranted ? tr(s, 'done') : tr(s, 'notificationOptional')),
+              subtitle: Text(
+                s.notificationGranted ? tr(s, 'done') : tr(s, 'notificationOptional'),
+              ),
               trailing: s.notificationGranted
-                  ? Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppTheme.successColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        tr(s, 'done'),
-                        style: const TextStyle(color: AppTheme.successColor, fontSize: 12, fontWeight: FontWeight.w700),
-                      ),
+                  ? Text(
+                      tr(s, 'done'),
+                      style: const TextStyle(color: AppTheme.successColor, fontWeight: FontWeight.w700),
                     )
                   : null,
             ),
@@ -2143,9 +2286,8 @@ class SettingsPage extends StatelessWidget {
               ),
           ],
         ),
-        const Divider(indent: 66, endIndent: 12),
+        const Divider(indent: 16, endIndent: 16),
         ListTile(
-          leading: iconBadge(context, Icons.auto_delete_outlined),
           title: Text(tr(s, 'retention'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('${s.retention} days'),
           trailing: DropdownButton<int>(
@@ -2159,18 +2301,13 @@ class SettingsPage extends StatelessWidget {
         ...['start', 'stop'].map(
           (operation) => Column(
             children: [
-              const Divider(indent: 66, endIndent: 12),
+              const Divider(indent: 16, endIndent: 16),
               ListTile(
                 title: Text(
                   operation == 'start' ? tr(s, 'scheduledStart') : tr(s, 'scheduledStop'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 subtitle: Text(s.scheduleTime(operation)),
-                leading: iconBadge(
-                  context,
-                  operation == 'start' ? Icons.alarm_on_rounded : Icons.alarm_off_rounded,
-                  color: operation == 'start' ? AppTheme.successColor : colors.outline,
-                ),
                 trailing: Switch(
                   value: s.scheduleEnabled(operation),
                   onChanged: (enabled) async {
@@ -2194,9 +2331,8 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
         ),
-        const Divider(indent: 66, endIndent: 12),
+        const Divider(indent: 16, endIndent: 16),
         SwitchListTile(
-          secondary: iconBadge(context, Icons.power_settings_new_rounded),
           title: Text(tr(s, 'autoStart'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(tr(s, 'autoStartHelp')),
           value: s.autoStart,
@@ -2208,29 +2344,26 @@ class SettingsPage extends StatelessWidget {
             }
           },
         ),
-      ], icon: Icons.tune_rounded),
+      ], showHeaderIcon: false),
       section(context, tr(s, 'security'), [
         ListTile(
           title: Text(tr(s, 'pro'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          leading: iconBadge(context, Icons.workspace_premium_rounded, color: AppTheme.proGold),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProPage(s))),
         ),
-        const Divider(indent: 66, endIndent: 12),
+        const Divider(indent: 16, endIndent: 16),
         ListTile(
           title: Text(tr(s, 'privacy'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          leading: iconBadge(context, Icons.verified_user_outlined),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PrivacyPage(s))),
         ),
-        const Divider(indent: 66, endIndent: 12),
+        const Divider(indent: 16, endIndent: 16),
         ListTile(
           title: Text(tr(s, 'about'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          leading: iconBadge(context, Icons.info_outline_rounded),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AboutPage(s))),
         ),
-      ], icon: Icons.info_outline_rounded),
+      ], showHeaderIcon: false),
     ]);
   }
 }
@@ -2691,7 +2824,10 @@ class _ExtraUsersPageState extends State<ExtraUsersPage> {
             ),
           ),
         ),
-        const Padding(padding: EdgeInsets.all(12), child: Text('Changes require server restart.')),
+        const Padding(
+          padding: EdgeInsets.all(12),
+          child: Text('Changes require server restart.'),
+        ),
       ]),
     );
   }

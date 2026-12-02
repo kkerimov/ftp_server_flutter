@@ -62,6 +62,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   int sdkInt = 0;
   bool networkGranted = false, notificationGranted = false;
   String ip = 'Unavailable', lastError = '';
+  String? selectedIp;
+  List<Map<String, String>> availableIps = [];
+  String activePassword = defaultPassword;
   int clientsCount = 0, totalUploaded = 0, totalDownloaded = 0;
   int sessionElapsedMs = 0, uploadRate = 0, downloadRate = 0;
   List<String> revokedNames = [];
@@ -158,7 +161,21 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   String get dateFormat => preferences.getString('date') ?? 'yyyy-MM-dd';
 
-  String get address => ip.contains(' ') || ip == 'Unavailable' ? '' : 'ftp://${ip.contains(':') ? '[$ip]' : ip}:$port';
+  String get effectiveIp {
+    if (selectedIp != null && availableIps.any((e) => e['ip'] == selectedIp)) return selectedIp!;
+    if (availableIps.isNotEmpty) return availableIps.first['ip'] ?? ip;
+    return ip;
+  }
+
+  void selectIp(String value) {
+    selectedIp = value;
+    notifyListeners();
+  }
+
+  String get address {
+    final host = effectiveIp;
+    return host.contains(' ') || host == 'Unavailable' ? '' : 'ftp://${host.contains(':') ? '[$host]' : host}:$port';
+  }
 
   Future<void> initialize() async {
     WidgetsBinding.instance.addObserver(this);
@@ -172,6 +189,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {
       extraUsers = [];
     }
+    final savedPass = await secure.read(key: 'ftpPassword') ?? '';
+    activePassword = isPro ? savedPass : defaultPassword;
     hasPin = (await secure.read(key: 'pinDigest')) != null;
     locked = hasPin;
     final raw = preferences.getString('shares') ?? '[]';
@@ -210,6 +229,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       running = raw['running'] == true;
       starting = false;
       ip = (raw['ip'] ?? 'Unavailable').toString();
+      availableIps = (raw['ips'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => {'label': (e['label'] ?? '').toString(), 'ip': (e['ip'] ?? '').toString(), 'interface': (e['interface'] ?? '').toString()})
+          .where((e) => e['ip']!.isNotEmpty)
+          .toList();
+      if (selectedIp != null && !availableIps.any((e) => e['ip'] == selectedIp)) {
+        selectedIp = availableIps.isNotEmpty ? availableIps.first['ip'] : null;
+      }
       ftpsStatus = raw['ftps'] == true;
       clients = (raw['clients'] as List? ?? []).whereType<Map>().map(ClientInfo.new).toList();
       clientsCount = clients.length;
@@ -271,7 +298,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  Future<void> setPassword(String value) => secure.write(key: 'ftpPassword', value: value);
+  Future<void> setPassword(String value) async {
+    await secure.write(key: 'ftpPassword', value: value);
+    activePassword = value;
+    notifyListeners();
+  }
 
   Future<bool> get hasPassword async =>
       !isPro || (await secure.read(key: 'ftpPassword') ?? '').isNotEmpty;
@@ -397,6 +428,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (upload && uploadFolder == null) throw StateError('Select a dedicated Upload folder before enabling uploads');
     if (!await checkPersistedAccess()) throw StateError('Re-grant access to selected folders');
     final password = isPro ? (await secure.read(key: 'ftpPassword') ?? '') : defaultPassword;
+    activePassword = password;
     if (!anonymous && password.isEmpty) throw StateError('Set a password');
     final perm = await permissions();
     if (perm['network'] != true) throw StateError('Local network access is required');

@@ -97,25 +97,61 @@ public final class FtpService extends Service {
     void broadcast(){FtpServer s=server;Map<String,Object> m=s==null?stopped():s.summary();
         m.put("type","snapshot");NativeEvents.send(m);refreshNotification();}
     static Map<String,Object> stopped(){Map<String,Object> m=new HashMap<>();m.put("running",false);
-        m.put("clients",Collections.emptyList());m.put("clientCount",0);m.put("port",2121);m.put("totalUploaded",0);m.put("totalDownloaded",0);m.put("ip",ipAddress());m.put("ftps",false);return m;}
+        m.put("clients",Collections.emptyList());m.put("clientCount",0);m.put("port",2121);m.put("totalUploaded",0);m.put("totalDownloaded",0);
+        m.put("ip",ipAddress());m.put("ips",availableIpAddresses());m.put("ftps",false);return m;}
     static Map<String,Object> snapshot(){FtpService i=instance;return i!=null&&i.server!=null?i.server.summary():stopped();}
     static void updateUploadFolder(String json) throws Exception {FtpService i=instance;if(i!=null&&i.server!=null)i.server.updateUploadFolder(json);}
     static void updateShares(String json) throws Exception {FtpService i=instance;if(i!=null&&i.server!=null)i.server.updateShares(json);}
     static void disconnect(String id){FtpService i=instance;if(i!=null&&i.server!=null)i.server.disconnect(id);}
     static void cancelTransfer(String id){FtpService i=instance;if(i!=null&&i.server!=null)i.server.cancelTransfer(id);}
-    static String ipAddress(){
+    private static boolean isCellularOrTunnel(String name){
+        return name.startsWith("rmnet")||name.startsWith("ccmni")||name.startsWith("pdp")||name.startsWith("wwan")
+                ||name.startsWith("tun")||name.startsWith("ppp")||name.startsWith("clat")||name.startsWith("v4-")
+                ||name.startsWith("dummy");
+    }
+    private static int interfacePriority(String name){
+        if(name.startsWith("wlan")||name.startsWith("wifi"))return 1;
+        if(name.startsWith("ap")||name.startsWith("swlan")||name.startsWith("softap"))return 2;
+        if(name.startsWith("eth"))return 3;
+        if(name.startsWith("rndis")||name.startsWith("usb"))return 4;
+        if(isCellularOrTunnel(name))return 99;
+        return 10;
+    }
+    private static String interfaceLabel(String name){
+        if(name.startsWith("ap")||name.startsWith("swlan")||name.startsWith("softap"))return "Hotspot ("+name+")";
+        if(name.startsWith("wlan")||name.startsWith("wifi"))return "Wi-Fi ("+name+")";
+        if(name.startsWith("eth"))return "Ethernet ("+name+")";
+        if(name.startsWith("rndis")||name.startsWith("usb"))return "USB Tethering ("+name+")";
+        return name;
+    }
+    static java.util.List<Map<String,String>> availableIpAddresses(){
+        java.util.List<Map<String,String>> results=new java.util.ArrayList<>();
         try{
-            String fallback=null;
+            java.util.List<Object[]> candidates=new java.util.ArrayList<>();
             for(NetworkInterface ni:Collections.list(NetworkInterface.getNetworkInterfaces())){
                 if(!ni.isUp()||ni.isLoopback())continue;
+                String name=ni.getName().toLowerCase(java.util.Locale.ROOT);
+                if(isCellularOrTunnel(name))continue;
+                int prio=interfacePriority(name);
                 for(InetAddress a:Collections.list(ni.getInetAddresses())){
-                    if(a.isLoopbackAddress())continue;
-                    if(a instanceof Inet4Address && a.isSiteLocalAddress())return a.getHostAddress();
-                    if(fallback==null && a.isSiteLocalAddress())fallback=a.getHostAddress();
+                    if(a.isLoopbackAddress()||!(a instanceof Inet4Address)||!a.isSiteLocalAddress())continue;
+                    candidates.add(new Object[]{prio,interfaceLabel(name),a.getHostAddress(),name});
                 }
             }
-            if(fallback!=null)return fallback;
+            candidates.sort((a,b)->Integer.compare((Integer)a[0],(Integer)b[0]));
+            for(Object[] c:candidates){
+                Map<String,String> item=new HashMap<>();
+                item.put("label",(String)c[1]);
+                item.put("ip",(String)c[2]);
+                item.put("interface",(String)c[3]);
+                results.add(item);
+            }
         }catch(Exception ignored){}
+        return results;
+    }
+    static String ipAddress(){
+        java.util.List<Map<String,String>> ips=availableIpAddresses();
+        if(!ips.isEmpty())return ips.get(0).get("ip");
         return "Unavailable (join Wi-Fi/hotspot)";
     }
     @Override public void onDestroy(){main.removeCallbacks(networkMonitor);setRunningState(false);if(server!=null){server.close();server=null;}

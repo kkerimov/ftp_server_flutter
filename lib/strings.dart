@@ -19,6 +19,8 @@ final Map<String, Map<String, String>> translations = {
     'addFiles': 'Add files',
     'noShares': 'No shared files or folders',
     'address': 'Server address',
+    'networkInterface': 'Network interface',
+    'credentials': 'Credentials',
     'copy': 'Copy',
     'connected': 'Connected clients',
     'transfers': 'Active transfers',
@@ -109,7 +111,7 @@ final Map<String, Map<String, String>> translations = {
     'notSet': 'Not selected',
     'removeUploadFolder': 'Remove upload folder',
     'uploadFolderHelp':
-        'Root-level uploads (or when only files are shared) save to /Uploads. Changing into a folder uploads to that working directory. Only files from the current session are shown in /Uploads.',
+        'Shadow folder for root-level uploads (never exposed by name). Changing into a shared folder uploads to that working directory. Only current-session files are shown.',
     'allowedCidrs': 'Allowed IPs / CIDR',
     'blockedCidrs': 'Blocked IPs / CIDR',
     'allLocalClients': 'All local-network clients',

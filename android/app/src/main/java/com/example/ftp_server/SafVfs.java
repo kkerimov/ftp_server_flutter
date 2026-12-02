@@ -19,10 +19,18 @@ final class SafVfs {
     static String normalize(String cwd,String path) throws Exception {
         return PathPolicy.normalize(cwd,path);
     }
+    boolean isSharedName(String name) {
+        for(ServerConfig.Share s:config.shares) if(s.name.equals(name)) return true;
+        return false;
+    }
+    boolean isShadowUploadPath(String path) {
+        if(config.uploadFolder==null || path==null || path.equals("/")) return false;
+        return path.lastIndexOf('/')==0 && !isSharedName(path.substring(1));
+    }
     private ServerConfig.Share shareFor(String path) throws Exception {
         String[] p=path.substring(1).split("/");
-        if(p[0].equals("Uploads") && config.uploadFolder!=null)return config.uploadFolder;
         for(ServerConfig.Share s:config.shares) if(s.name.equals(p[0])) return s;
+        if(p.length==1 && config.uploadFolder!=null) return config.uploadFolder;
         throw new Exception("Not shared");
     }
     private DocumentFile base(ServerConfig.Share s) throws Exception {
@@ -34,19 +42,37 @@ final class SafVfs {
     boolean isRoot(String path) {return path.equals("/");}
     DocumentFile resolve(String path) throws Exception {
         if(isRoot(path)) return null;
-        ServerConfig.Share share=shareFor(path);
-        DocumentFile doc=base(share);
         String[] p=path.substring(1).split("/");
-        if(p.length>1 && !share.tree) throw new Exception("Shared file is not a folder");
-        for(int i=1;i<p.length;i++) {
-            if(!doc.isDirectory()) throw new Exception("Not a directory");
-            doc=doc.findFile(p[i]);
-            if(doc==null || !doc.exists()) throw new Exception("Not found");
+        for(ServerConfig.Share s:config.shares) {
+            if(s.name.equals(p[0])) {
+                DocumentFile doc=base(s);
+                if(p.length>1 && !s.tree) throw new Exception("Shared file is not a folder");
+                for(int i=1;i<p.length;i++) {
+                    if(!doc.isDirectory()) throw new Exception("Not a directory");
+                    doc=doc.findFile(p[i]);
+                    if(doc==null || !doc.exists()) throw new Exception("Not found");
+                }
+                return doc;
+            }
         }
-        return doc;
+        if(p.length==1 && config.uploadFolder!=null) {
+            DocumentFile rootUpload=base(config.uploadFolder);
+            DocumentFile doc=rootUpload.findFile(p[0]);
+            if(doc==null || !doc.exists()) throw new Exception("Not found");
+            return doc;
+        }
+        throw new Exception("Not shared");
     }
     DocumentFile parent(String path) throws Exception {
-        int i=path.lastIndexOf('/');if(i<=0) throw new Exception("Root is read-only");
+        int i=path.lastIndexOf('/');
+        if(i<=0) {
+            if(isShadowUploadPath(path)) {
+                DocumentFile p=base(config.uploadFolder);
+                if(!p.isDirectory() || !p.canWrite()) throw new Exception("Upload folder is not writable");
+                return p;
+            }
+            throw new Exception("Root is read-only");
+        }
         DocumentFile p=resolve(path.substring(0,i));
         if(p==null || !p.isDirectory() || !p.canWrite()) throw new Exception("Directory is not writable");
         return p;
@@ -61,16 +87,22 @@ final class SafVfs {
         List<Entry> out=new ArrayList<>();
         if(isRoot(path)) {
             for(ServerConfig.Share s:config.shares){DocumentFile d=base(s);out.add(new Entry(s.name,d.isDirectory(),d.length(),d.lastModified()));}
-            if(config.uploadFolder!=null){DocumentFile d=base(config.uploadFolder);out.add(new Entry("Uploads",true,0,d.lastModified()));}
+            if(config.uploadFolder!=null){
+                DocumentFile d=base(config.uploadFolder);
+                if(d.isDirectory()) for(DocumentFile f:d.listFiles()) {
+                    String n=f.getName();
+                    if(n!=null && !f.isDirectory() && !n.contains("\r") && !n.contains("\n") && !n.startsWith(".ftp-part-") && !isSharedName(n)) {
+                        if(server==null || server.isVisibleInUploads("/"+n,f.lastModified())) {
+                            out.add(new Entry(n,false,f.length(),f.lastModified()));
+                        }
+                    }
+                }
+            }
         } else {
-            boolean inUploads=path.equals("/Uploads") || path.startsWith("/Uploads/");
             DocumentFile d=resolve(path);
             if(d.isDirectory()) for(DocumentFile f:d.listFiles()) {
                 String n=f.getName();
                 if(n!=null && !n.contains("\r") && !n.contains("\n") && !n.startsWith(".ftp-part-")) {
-                    if(inUploads && !f.isDirectory() && server!=null && !server.isVisibleInUploads(path+"/"+n,f.lastModified())) {
-                        continue;
-                    }
                     out.add(new Entry(n,f.isDirectory(),f.length(),f.lastModified()));
                 }
             } else out.add(new Entry(leaf(path),false,d.length(),d.lastModified()));
@@ -102,7 +134,7 @@ final class SafVfs {
             throw new Exception("Not enough free space for upload");
     }
     void delete(String path, boolean directory) throws Exception {
-        if(path.equals("/") || path.equals("/Uploads") || path.split("/").length<=2) throw new Exception("Cannot remove shared root");
+        if(path.equals("/") || (path.split("/").length<=2 && !isShadowUploadPath(path))) throw new Exception("Cannot remove shared root");
         DocumentFile doc=resolve(path);
         if(doc.isDirectory()!=directory || !doc.delete())throw new Exception("Cannot remove item");
     }
@@ -111,7 +143,8 @@ final class SafVfs {
         if(p.findFile(leaf(path))!=null || p.createDirectory(leaf(path))==null) throw new Exception("Cannot create directory");
     }
     void rename(String from,String to) throws Exception {
-        if(from.split("/").length<=2 || to.split("/").length<=2 || !from.substring(0,from.lastIndexOf('/')).equals(to.substring(0,to.lastIndexOf('/'))))
+        boolean shadowPair=isShadowUploadPath(from) && isShadowUploadPath(to);
+        if(!shadowPair && (from.split("/").length<=2 || to.split("/").length<=2 || !from.substring(0,from.lastIndexOf('/')).equals(to.substring(0,to.lastIndexOf('/')))))
             throw new Exception("Rename must remain within the same folder");
         DocumentFile p=parent(to);
         if(p.findFile(leaf(to))!=null || !resolve(from).renameTo(leaf(to)))throw new Exception("Rename failed");

@@ -50,6 +50,7 @@ public class MainActivity extends FlutterActivity {
                     }
                     case "snapshot":result.success(FtpService.snapshot());break;
                     case "getIp":result.success(FtpService.ipAddress());break;
+                    case "availableIps":result.success(FtpService.availableIpAddresses());break;
                     case "disconnect":FtpService.disconnect(call.argument("id"));result.success(true);break;
                     case "updateShares":FtpService.updateShares(call.argument("shares"));result.success(true);break;
                     case "updateUploadFolder":FtpService.updateUploadFolder(call.argument("folder"));result.success(true);break;

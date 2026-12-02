@@ -121,7 +121,7 @@ final class FtpServer implements AutoCloseable {
         m.put("sessionElapsedMs",ms);
         m.put("averageUploadSpeed",totalUploaded.get()*1000L/ms);
         m.put("averageDownloadSpeed",totalDownloaded.get()*1000L/ms);
-        m.put("port",config.port);m.put("ftps",config.ftps);m.put("ip",FtpService.ipAddress());return m;
+        m.put("port",config.port);m.put("ftps",config.ftps);m.put("ip",FtpService.ipAddress());m.put("ips",FtpService.availableIpAddresses());return m;
     }
     void updateUploadFolder(String json) throws Exception {config.setUploadFolder(json);changed.run();}
     void updateShares(String json) throws Exception {config.replaceShares(new org.json.JSONArray(json));changed.run();}

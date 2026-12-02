@@ -91,7 +91,7 @@ class _AppGateState extends State<AppGate> with SingleTickerProviderStateMixin {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
-                      borderRadius: BorderRadius.circular(32),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(Icons.hub_rounded, size: 68, color: colors.primary),
                   ),
@@ -105,7 +105,7 @@ class _AppGateState extends State<AppGate> with SingleTickerProviderStateMixin {
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     decoration: BoxDecoration(
                       color: colors.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       isAppActive ? tr(s, 'proEdition') : tr(s, 'free'),
@@ -157,7 +157,7 @@ class _HomeShellState extends State<HomeShell> {
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
               decoration: BoxDecoration(
                 color: s.running ? AppTheme.successColor.withValues(alpha: 0.14) : colors.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,

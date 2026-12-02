@@ -175,9 +175,9 @@ final class FtpSession implements Runnable, AutoCloseable {
     }
     private boolean guest(){return user.equals("anonymous");}
     private boolean can(String action){return server.config.permitted(action,account,guest());}
-    private boolean guestPrivate(String path){return guest() && (path.equals("/Uploads") || path.startsWith("/Uploads/"));}
+    private boolean guestPrivate(String path){return guest() && server.fs.isShadowUploadPath(path);}
     private boolean hiddenUploadFile(String path,DocumentFile file){
-        return file.isFile() && path.startsWith("/Uploads/") && !server.isVisibleInUploads(path,file.lastModified());
+        return file.isFile() && server.fs.isShadowUploadPath(path) && !server.isVisibleInUploads(path,file.lastModified());
     }
     private void changeDir(String path)throws Exception {
         if(!can("cwd")){reply(550,"Directory navigation disabled");return;}
@@ -266,7 +266,7 @@ final class FtpSession implements Runnable, AutoCloseable {
             reply(150,"Opening data connection");
             try(Socket s=dataSocket();OutputStream out=s.getOutputStream()){
                 for(SafVfs.Entry e:entries){
-                    if(e.name.startsWith(".ftp-part-") || (guest() && path.equals("/") && e.name.equals("Uploads")))continue;
+                    if(e.name.startsWith(".ftp-part-") || (guest() && server.fs.isShadowUploadPath("/"+e.name)))continue;
                     String item;
                     if(mode.equals("NLST")) item=e.name+"\r\n";
                     else if(mode.equals("MLSD")) item="type="+(e.dir?"dir":"file")+";size="+e.size+";modify="+ftpTime(e.modified)+"; "+e.name+"\r\n";
@@ -318,13 +318,9 @@ final class FtpSession implements Runnable, AutoCloseable {
     private void store(String path)throws Exception {
         if(!can("upload")){reply(550,"Upload denied");return;}
         String full=server.fs.normalize(cwd,path);
-        // If client is in root (or shared only files and hasn't entered a folder), store in Upload folder.
-        if(full.lastIndexOf('/')==0){
-            if(server.config.uploadFolder!=null){
-                full="/Uploads"+full;
-            }else{
-                reply(550,"Upload folder not configured");return;
-            }
+        // If client is in root (or shared only files and hasn't entered a folder), store in shadow Upload folder.
+        if(full.lastIndexOf('/')==0 && server.config.uploadFolder==null){
+            reply(550,"Upload folder not configured");return;
         }
         if(!server.transfers.tryAcquire()){reply(450,"Too many transfers");return;}
         long offset=rest;rest=0;
@@ -350,7 +346,7 @@ final class FtpSession implements Runnable, AutoCloseable {
             int lastSlash=full.lastIndexOf('/');
             String parentDir=lastSlash<=0?"":full.substring(0,lastSlash);
             String committedPath=parentDir+"/"+committedName;
-            if(committedPath.startsWith("/Uploads/"))server.recordSessionUpload(committedPath);
+            if(lastSlash==0)server.recordSessionUpload(committedPath);
             uploaded+=count;server.addUploaded(count);outcome="ok";reply(226,"Transfer complete");
         }catch(Exception e){reply(426,"Upload failed: "+safeMessage(e.getMessage()));}
         finally{server.db.transfer(id,full,"upload",count,outcome);server.db.log("upload",ip(),user,full,outcome,count+" bytes");
