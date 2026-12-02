@@ -1,0 +1,176 @@
+package com.example.ftp_server;
+
+import android.content.Context;
+import android.net.Uri;
+import android.os.ParcelFileDescriptor;
+import androidx.documentfile.provider.DocumentFile;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.List;
+import java.util.ArrayList;
+
+/** Only accesses persistently granted SAF URIs. Never exposes host storage paths. */
+final class SafVfs {
+    private final Context ctx;
+    private final ServerConfig config;
+    private final FtpServer server;
+    SafVfs(Context c,ServerConfig cfg,FtpServer srv) {ctx=c;config=cfg;server=srv;}
+    static String normalize(String cwd,String path) throws Exception {
+        return PathPolicy.normalize(cwd,path);
+    }
+    private ServerConfig.Share shareFor(String path) throws Exception {
+        String[] p=path.substring(1).split("/");
+        if(p[0].equals("Uploads") && config.uploadFolder!=null)return config.uploadFolder;
+        for(ServerConfig.Share s:config.shares) if(s.name.equals(p[0])) return s;
+        throw new Exception("Not shared");
+    }
+    private DocumentFile base(ServerConfig.Share s) throws Exception {
+        Uri uri=Uri.parse(s.uri);
+        DocumentFile doc=s.tree?DocumentFile.fromTreeUri(ctx,uri):DocumentFile.fromSingleUri(ctx,uri);
+        if(doc==null || !doc.exists()) throw new Exception("Shared item missing or permission revoked");
+        return doc;
+    }
+    boolean isRoot(String path) {return path.equals("/");}
+    DocumentFile resolve(String path) throws Exception {
+        if(isRoot(path)) return null;
+        ServerConfig.Share share=shareFor(path);
+        DocumentFile doc=base(share);
+        String[] p=path.substring(1).split("/");
+        if(p.length>1 && !share.tree) throw new Exception("Shared file is not a folder");
+        for(int i=1;i<p.length;i++) {
+            if(!doc.isDirectory()) throw new Exception("Not a directory");
+            doc=doc.findFile(p[i]);
+            if(doc==null || !doc.exists()) throw new Exception("Not found");
+        }
+        return doc;
+    }
+    DocumentFile parent(String path) throws Exception {
+        int i=path.lastIndexOf('/');if(i<=0) throw new Exception("Root is read-only");
+        DocumentFile p=resolve(path.substring(0,i));
+        if(p==null || !p.isDirectory() || !p.canWrite()) throw new Exception("Directory is not writable");
+        return p;
+    }
+    String leaf(String path) {return path.substring(path.lastIndexOf('/')+1);}
+    boolean isDirectory(String path) throws Exception {return isRoot(path) || resolve(path).isDirectory();}
+    static final class Entry {
+        final String name;final boolean dir;final long size;final long modified;
+        Entry(String name,boolean dir,long size,long modified){this.name=name;this.dir=dir;this.size=size;this.modified=modified;}
+    }
+    List<Entry> list(String path) throws Exception {
+        List<Entry> out=new ArrayList<>();
+        if(isRoot(path)) {
+            for(ServerConfig.Share s:config.shares){DocumentFile d=base(s);out.add(new Entry(s.name,d.isDirectory(),d.length(),d.lastModified()));}
+            if(config.uploadFolder!=null){DocumentFile d=base(config.uploadFolder);out.add(new Entry("Uploads",true,0,d.lastModified()));}
+        } else {
+            boolean inUploads=path.equals("/Uploads") || path.startsWith("/Uploads/");
+            DocumentFile d=resolve(path);
+            if(d.isDirectory()) for(DocumentFile f:d.listFiles()) {
+                String n=f.getName();
+                if(n!=null && !n.contains("\r") && !n.contains("\n") && !n.startsWith(".ftp-part-")) {
+                    if(inUploads && !f.isDirectory() && server!=null && !server.isVisibleInUploads(path+"/"+n,f.lastModified())) {
+                        continue;
+                    }
+                    out.add(new Entry(n,f.isDirectory(),f.length(),f.lastModified()));
+                }
+            } else out.add(new Entry(leaf(path),false,d.length(),d.lastModified()));
+        }
+        return out;
+    }
+    InputStream read(String path,long offset) throws Exception {
+        DocumentFile d=resolve(path);
+        if(!d.isFile()) throw new Exception("Not a file");
+        ParcelFileDescriptor p=ctx.getContentResolver().openFileDescriptor(d.getUri(),"r");
+        if(p==null) throw new Exception("Cannot open file");
+        FileInputStream in=new FileInputStream(p.getFileDescriptor());
+        // A raw descriptor supports seek for ordinary documents; nonseekable providers reject it.
+        try {in.getChannel().position(offset);} catch(Exception e){in.close();p.close();throw new Exception("Provider does not support seeking");}
+        return new InputStream(){public int read() throws java.io.IOException{return in.read();}
+            public int read(byte[] b,int o,int l)throws java.io.IOException{return in.read(b,o,l);}
+            public void close() throws java.io.IOException{try{in.close();}finally{p.close();}}};
+    }
+    /** Preflight capacity for primary local SAF volumes; remote/other providers do not report free space.
+     * Stream writes remain authoritative and can fail when a provider runs out of space. */
+    void ensureFreeSpace(String virtualPath,long upcomingBytes) throws Exception {
+        ServerConfig.Share share=shareFor(virtualPath);
+        Uri uri=Uri.parse(share.uri);
+        if(!"com.android.externalstorage.documents".equals(uri.getAuthority()))return;
+        String root=android.provider.DocumentsContract.getTreeDocumentId(uri);
+        if(!root.startsWith("primary:"))return;
+        android.os.StatFs fs=new android.os.StatFs(android.os.Environment.getExternalStorageDirectory().getAbsolutePath());
+        if(fs.getAvailableBytes() < upcomingBytes + 10L*1024*1024)
+            throw new Exception("Not enough free space for upload");
+    }
+    void delete(String path, boolean directory) throws Exception {
+        if(path.equals("/") || path.equals("/Uploads") || path.split("/").length<=2) throw new Exception("Cannot remove shared root");
+        DocumentFile doc=resolve(path);
+        if(doc.isDirectory()!=directory || !doc.delete())throw new Exception("Cannot remove item");
+    }
+    void mkdir(String path) throws Exception {
+        DocumentFile p=parent(path);
+        if(p.findFile(leaf(path))!=null || p.createDirectory(leaf(path))==null) throw new Exception("Cannot create directory");
+    }
+    void rename(String from,String to) throws Exception {
+        if(from.split("/").length<=2 || to.split("/").length<=2 || !from.substring(0,from.lastIndexOf('/')).equals(to.substring(0,to.lastIndexOf('/'))))
+            throw new Exception("Rename must remain within the same folder");
+        DocumentFile p=parent(to);
+        if(p.findFile(leaf(to))!=null || !resolve(from).renameTo(leaf(to)))throw new Exception("Rename failed");
+    }
+    /** Deterministic per-target staging document allows REST+STOR re-entry after interruptions.
+     * SAF provider must support read/write seeking. Never edit the committed file in place. */
+    Upload stage(String path,String policy,long offset) throws Exception {
+        DocumentFile p=parent(path);String name=leaf(path);
+        if(name.startsWith(".") || name.equals("..") || name.isEmpty())throw new Exception("Invalid upload name");
+        DocumentFile prior=p.findFile(name);
+        if(prior!=null && (prior.isDirectory() || policy.equals("reject")) && offset==0)
+            throw new Exception("File already exists");
+        String stageName=".ftp-part-"+Integer.toHexString(path.hashCode())+"-"+name;
+        DocumentFile tmp=p.findFile(stageName);
+        if(offset==0 && tmp!=null){tmp.delete();tmp=null;}
+        if(offset>0 && (tmp==null || tmp.length()!=offset))throw new Exception("No matching incomplete upload for REST offset");
+        if(tmp==null)tmp=p.createFile("application/octet-stream",stageName);
+        if(tmp==null)throw new Exception("Cannot create staging file");
+        ParcelFileDescriptor fd=ctx.getContentResolver().openFileDescriptor(tmp.getUri(),"rw");
+        if(fd==null)throw new Exception("Cannot open temporary upload");
+        FileOutputStream out=new FileOutputStream(fd.getFileDescriptor());
+        try{out.getChannel().position(offset);}catch(Exception e){out.close();fd.close();throw new Exception("Storage provider does not support seekable uploads");}
+        return new Upload(p,tmp,prior,name,out,fd,policy,offset);
+    }
+    final class Upload implements AutoCloseable {
+        private final DocumentFile parent,tmp,prior;private final String name,policy;
+        final FileOutputStream out;private final ParcelFileDescriptor fd;final long offset;
+        private boolean done;
+        Upload(DocumentFile p,DocumentFile t,DocumentFile previous,String n,FileOutputStream o,ParcelFileDescriptor f,String mode,long offset){
+            parent=p;tmp=t;prior=previous;name=n;out=o;fd=f;policy=mode;this.offset=offset;
+        }
+        String commit() throws Exception {
+            out.flush();out.getFD().sync();out.close();fd.close();
+            String target=name;
+            if(prior!=null){
+                if(policy.equals("rename")){
+                    int i=2;while(parent.findFile(target)!=null)target=name+" ("+(i++)+")";
+                }else if(policy.equals("overwrite")){
+                    // Not transactionally atomic on SAF: providers do not support replace-rename.
+                    if(!prior.delete())throw new Exception("Cannot remove existing target");
+                }else throw new Exception("File already exists");
+            }
+            if(!tmp.renameTo(target))throw new Exception("Cannot finalize upload");
+            done=true;
+            return target;
+        }
+        @Override public void close(){try{out.close();}catch(Exception ignored){}try{fd.close();}catch(Exception ignored){}
+            // Preserve incomplete staging for REST+STOR; cleanup is handled separately.
+        }
+    }
+    void cleanupStaleUploads(long olderThan) throws Exception {
+        for(ServerConfig.Share share:config.shares){if(share.tree)cleanupTree(base(share),olderThan,0);}
+        if(config.uploadFolder!=null)cleanupTree(base(config.uploadFolder),olderThan,0);
+    }
+    private void cleanupTree(DocumentFile dir,long cutoff,int depth){
+        if(depth>10 || !dir.isDirectory())return;
+        for(DocumentFile item:dir.listFiles()){
+            String n=item.getName();if(n!=null && n.startsWith(".ftp-part-") && item.lastModified()>0 && item.lastModified()<cutoff){item.delete();}
+            else if(item.isDirectory())cleanupTree(item,cutoff,depth+1);
+        }
+    }
+}

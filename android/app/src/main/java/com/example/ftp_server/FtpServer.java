@@ -1,0 +1,137 @@
+package com.example.ftp_server;
+
+import android.content.Context;
+import android.net.Uri;
+import java.io.InputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.SocketException;
+import java.security.KeyStore;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+
+/** Standalone native backend: no Flutter engine or activity is required after startup. */
+final class FtpServer implements AutoCloseable {
+    final Context context;
+    final ServerConfig config;
+    final DbHelper db;
+    final SafVfs fs;
+    final Semaphore transfers;
+    private final java.util.concurrent.atomic.AtomicLong totalUploaded=new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.concurrent.atomic.AtomicLong totalDownloaded=new java.util.concurrent.atomic.AtomicLong();
+    void addUploaded(long bytes){totalUploaded.addAndGet(bytes);}
+    void addDownloaded(long bytes){totalDownloaded.addAndGet(bytes);}
+    final ConcurrentHashMap<String,FtpSession> clients=new ConcurrentHashMap<>();
+    final ConcurrentHashMap<String,Attempt> failedLogins=new ConcurrentHashMap<>();
+    final Set<String> sessionUploads=ConcurrentHashMap.newKeySet();
+    private final ExecutorService worker=Executors.newCachedThreadPool();
+    private volatile boolean running;
+    private long startedAt;
+    private long sessionCutoffMs;
+    private ServerSocket listener;
+    private SSLContext tls;
+    private Thread acceptThread;
+    private final Runnable changed;
+
+    static final class Attempt {int count;long blockedUntil;}
+    FtpServer(Context context,ServerConfig config,DbHelper db,Runnable changed) throws Exception {
+        this.context=context.getApplicationContext();this.config=config;this.db=db;this.fs=new SafVfs(this.context,config,this);
+        this.transfers=new Semaphore(config.maxTransfers,true);this.changed=changed;
+        if(config.ftps) tls=makeTlsContext();
+    }
+    private SSLContext makeTlsContext() throws Exception {
+        KeyStore ks=KeyStore.getInstance("PKCS12");
+        boolean useDefault=config.pkcs12Uri==null||config.pkcs12Uri.isBlank();
+        char[] pass=(useDefault?"ftpserver":config.pkcs12Password).toCharArray();
+        try(InputStream in=useDefault
+                ?context.getAssets().open("default_ftps.p12")
+                :context.getContentResolver().openInputStream(Uri.parse(config.pkcs12Uri))){
+            if(in==null)throw new Exception("Unable to read TLS certificate");
+            ks.load(in,pass);
+        }
+        KeyManagerFactory f=KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());f.init(ks,pass);
+        java.util.Arrays.fill(pass,'\0');
+        SSLContext result=SSLContext.getInstance("TLS");result.init(f.getKeyManagers(),null,null);return result;
+    }
+    SSLContext tlsContext(){return tls;}
+    synchronized void start() throws Exception {
+        if(running)return;
+        listener=new ServerSocket(config.port,50);
+        listener.setReuseAddress(true);
+        running=true;
+        startedAt=System.currentTimeMillis();
+        sessionCutoffMs=(startedAt/1000L)*1000L;
+        sessionUploads.clear();
+        acceptThread=new Thread(this::accept,"ftp-accept");acceptThread.start();
+        db.log("server_started",null,null,null,"ok","Port "+config.port);changed.run();
+    }
+    void recordSessionUpload(String virtualPath){
+        if(virtualPath!=null)sessionUploads.add(virtualPath);
+    }
+    boolean isVisibleInUploads(String virtualPath,long fileLastModified){
+        if(sessionUploads.contains(virtualPath))return true;
+        return fileLastModified>=sessionCutoffMs;
+    }
+    private void accept(){
+        while(running){
+            try {
+                Socket s=listener.accept();s.setSoTimeout(config.idleSeconds*1000);
+                String ip=s.getInetAddress().getHostAddress();
+                if(!lanAddress(s.getInetAddress()) || !IpRules.permits(s.getInetAddress(), config.allowedCidrs, config.blockedCidrs)) {s.close();db.log("connection_rejected",ip,null,null,"denied","Only local network clients allowed");continue;}
+                if(isBlocked(ip)||clients.size()>=config.maxClients){
+                    try{s.getOutputStream().write("421 Connection temporarily refused\r\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));}catch(Exception ignored){}
+                    s.close();continue;
+                }
+                FtpSession session=new FtpSession(this,s);
+                clients.put(session.id,session);changed.run();
+                worker.execute(()->{try{session.run();}finally{clients.remove(session.id);changed.run();}});
+            } catch(SocketException e){if(running)error("Socket error: "+e.getMessage());break;}
+            catch(Exception e){if(running)error(e.getMessage());}
+        }
+    }
+    /** Conservative default: refuse public/mobile WAN peers. */
+    private boolean lanAddress(InetAddress addr){
+        if(addr.isSiteLocalAddress() || addr.isLinkLocalAddress() || addr.isLoopbackAddress())return true;
+        byte[] b=addr.getAddress();
+        // Unique-local IPv6 fc00::/7, used on many Wi-Fi networks.
+        return b.length==16 && ((b[0]&0xfe)==0xfc);
+    }
+    boolean isBlocked(String ip){Attempt a=failedLogins.get(ip);return a!=null && a.blockedUntil>System.currentTimeMillis();}
+    void failed(String ip){failedLogins.compute(ip,(k,v)->{if(v==null)v=new Attempt();if(v.blockedUntil<System.currentTimeMillis() && v.count>=5)v.count=0;
+        if(++v.count>=5){v.blockedUntil=System.currentTimeMillis()+300000L;v.count=0;}return v;});}
+    void succeeded(String ip){failedLogins.remove(ip);}
+    void error(String message){db.log("server_error",null,null,null,"error",message);event("error",Map.of("message",message));}
+    void event(String type,Map<String,Object> payload){Map<String,Object> m=new HashMap<>(payload);m.put("type",type);NativeEvents.send(m);}
+    void changed(){changed.run();}
+    Map<String,Object> summary(){
+        List<Map<String,Object>> list=new ArrayList<>();for(FtpSession c:clients.values())list.add(c.summary());
+        Map<String,Object> m=new HashMap<>();m.put("running",running);m.put("clients",list);m.put("clientCount",list.size());
+        m.put("totalUploaded",totalUploaded.get());m.put("totalDownloaded",totalDownloaded.get());
+        long ms=Math.max(1,System.currentTimeMillis()-startedAt);
+        m.put("sessionElapsedMs",ms);
+        m.put("averageUploadSpeed",totalUploaded.get()*1000L/ms);
+        m.put("averageDownloadSpeed",totalDownloaded.get()*1000L/ms);
+        m.put("port",config.port);m.put("ftps",config.ftps);m.put("ip",FtpService.ipAddress());return m;
+    }
+    void updateUploadFolder(String json) throws Exception {config.setUploadFolder(json);changed.run();}
+    void updateShares(String json) throws Exception {config.replaceShares(new org.json.JSONArray(json));changed.run();}
+    void disconnect(String id){FtpSession s=clients.get(id);if(s!=null)s.close();}
+    void cancelTransfer(String id){FtpSession s=clients.get(id);if(s!=null)s.cancelTransfer();}
+    @Override public synchronized void close(){
+        if(!running)return;running=false;
+        try{listener.close();}catch(Exception ignored){}
+        for(FtpSession s:clients.values())s.close();
+        worker.shutdownNow();
+        db.log("server_stopped",null,null,null,"ok","Server stopped");changed.run();
+    }
+}
