@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+
 import 'app_state.dart';
 import 'app_theme.dart';
 import 'settings.dart';
@@ -34,7 +36,13 @@ void notice(BuildContext context, String message) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 }
 
-Widget iconBadge(BuildContext context, IconData icon, {Color? color, double size = 20, double radius = 12}) {
+Widget iconBadge(
+  BuildContext context,
+  IconData icon, {
+  Color? color,
+  double size = 20,
+  double radius = 12,
+}) {
   final c = color ?? Theme.of(context).colorScheme.primary;
   return Container(
     width: 40,
@@ -145,8 +153,14 @@ Future<String?> askText(
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(tr(s, 'cancel'))),
-        FilledButton(onPressed: () => Navigator.of(dialogContext).pop(value.trim()), child: Text(tr(s, 'save'))),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: Text(tr(s, 'cancel')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop(value.trim()),
+          child: Text(tr(s, 'save')),
+        ),
       ],
     ),
   );
@@ -186,7 +200,9 @@ Widget section(
               Expanded(
                 child: Text(
                   title,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                 ),
               ),
               if (trailing != null) trailing,
@@ -198,7 +214,9 @@ Widget section(
             borderRadius: BorderRadius.circular(12),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.18 : 0.03),
+                color: Colors.black.withValues(
+                  alpha: Theme.of(context).brightness == Brightness.dark ? 0.18 : 0.03,
+                ),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -235,14 +253,14 @@ class PrivacyPage extends StatelessWidget {
   Widget build(BuildContext context) {
     const info = {
       'en': [
-        'Your phone runs an FTP server that other devices on your local network can connect to.',
+        'Your phone runs an FTP & FTPS Server that other devices on your local network can connect to.',
         'You choose each shared file or folder using Android’s file picker. Session history and activity logs stay in local SQLite storage.',
         'Standard FTP sends usernames, passwords and files without encryption. Do not use it on untrusted networks.',
         'Explicit FTPS encrypts transfers with the built-in certificate or your own PKCS#12 certificate. Keep credentials private.',
         'Android may stop background services under battery, network or foreground-service restrictions. This app only requests permissions needed for its features.',
       ],
       'az': [
-        'Telefonunuz lokal şəbəkədəki cihazlar üçün FTP serveri işlədir.',
+        'Telefonunuz lokal şəbəkədəki cihazlar üçün FTP & FTPS Serveri işlədir.',
         'Paylaşılan faylları Android fayl seçicisindən seçirsiniz. Bağlantı və fəaliyyət tarixçəsi lokal SQLite bazasında qalır.',
         'Adi FTP istifadəçi adı, şifrə və faylları şifrələmədən ötürür. Etibarsız şəbəkələrdə istifadə etməyin.',
         'Açıq FTPS daxili və ya öz PKCS#12 sertifikatınızla ötürmələri şifrələyir. Giriş məlumatlarını qoruyun.',
@@ -296,7 +314,9 @@ class PrivacyPage extends StatelessWidget {
             Text(
               tr(s, 'privacy'),
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 18),
             ...List.generate(
@@ -311,7 +331,9 @@ class PrivacyPage extends StatelessWidget {
                       children: [
                         iconBadge(context, icons[i]),
                         const SizedBox(width: 14),
-                        Expanded(child: Text(lines[i], style: Theme.of(context).textTheme.bodyMedium)),
+                        Expanded(
+                          child: Text(lines[i], style: Theme.of(context).textTheme.bodyMedium),
+                        ),
                       ],
                     ),
                   ),
@@ -392,16 +414,22 @@ class _SetupPageState extends State<SetupPage> {
     final s = widget.s;
     final colors = Theme.of(context).colorScheme;
     final totalSteps = needsLocalNetworkPermission ? 2 : 1;
-    final doneSteps = (needsLocalNetworkPermission ? (networkOK ? 1 : 0) : 0) + (s.uploadFolder != null ? 1 : 0);
+    final doneSteps =
+        (needsLocalNetworkPermission ? (networkOK ? 1 : 0) : 0) + (s.uploadFolder != null ? 1 : 0);
 
     return Scaffold(
-      appBar: AppBar(title: Text(tr(s, 'setup'), style: const TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(
+        title: Text(tr(s, 'setup'), style: const TextStyle(fontWeight: FontWeight.w800)),
+      ),
       body: pageList([
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [colors.primaryContainer.withValues(alpha: 0.75), colors.secondaryContainer.withValues(alpha: 0.55)],
+              colors: [
+                colors.primaryContainer.withValues(alpha: 0.75),
+                colors.secondaryContainer.withValues(alpha: 0.55),
+              ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -413,17 +441,24 @@ class _SetupPageState extends State<SetupPage> {
             children: [
               Text(
                 tr(s, 'setup'),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 2),
               Text(
                 '$doneSteps / $totalSteps ${tr(s, 'required').toLowerCase()}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
               ),
               const SizedBox(height: 12),
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: LinearProgressIndicator(value: totalSteps == 0 ? 1 : doneSteps / totalSteps, minHeight: 7),
+                child: LinearProgressIndicator(
+                  value: totalSteps == 0 ? 1 : doneSteps / totalSteps,
+                  minHeight: 7,
+                ),
               ),
             ],
           ),
@@ -436,11 +471,17 @@ class _SetupPageState extends State<SetupPage> {
                 networkOK ? Icons.check_circle_rounded : Icons.wifi_tethering_rounded,
                 color: networkOK ? AppTheme.successColor : colors.primary,
               ),
-              title: Text(tr(s, 'networkAccess'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              title: Text(
+                tr(s, 'networkAccess'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
               subtitle: Text(tr(s, 'required')),
               trailing: networkOK
                   ? const Icon(Icons.check_rounded, color: AppTheme.successColor)
-                  : FilledButton.tonal(onPressed: () => _grant('network'), child: Text(tr(s, 'grant'))),
+                  : FilledButton.tonal(
+                      onPressed: () => _grant('network'),
+                      child: Text(tr(s, 'grant')),
+                    ),
             ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -454,7 +495,10 @@ class _SetupPageState extends State<SetupPage> {
                       : Icons.notifications_outlined,
                   color: notificationsOK ? AppTheme.successColor : colors.primary,
                 ),
-                title: Text(tr(s, 'notification'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                title: Text(
+                  tr(s, 'notification'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
                 subtitle: Text(
                   notificationsOK
                       ? tr(s, 'done')
@@ -492,7 +536,9 @@ class _SetupPageState extends State<SetupPage> {
         section(context, tr(s, 'storage'), [
           ListTile(
             leading: Icon(
-              s.uploadFolder != null ? Icons.check_circle_rounded : Icons.drive_folder_upload_rounded,
+              s.uploadFolder != null
+                  ? Icons.check_circle_rounded
+                  : Icons.drive_folder_upload_rounded,
               color: s.uploadFolder != null ? AppTheme.successColor : colors.primary,
             ),
             title: Text(
@@ -617,7 +663,10 @@ class _DashboardPageState extends State<DashboardPage> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(s.revokedNames.join(', '), style: TextStyle(color: colors.onErrorContainer, fontSize: 12)),
+                Text(
+                  s.revokedNames.join(', '),
+                  style: TextStyle(color: colors.onErrorContainer, fontSize: 12),
+                ),
                 const SizedBox(height: 8),
                 FilledButton.tonal(
                   onPressed: () async {
@@ -636,10 +685,7 @@ class _DashboardPageState extends State<DashboardPage> {
         decoration: BoxDecoration(
           gradient: s.running
               ? LinearGradient(
-                  colors: [
-                    AppTheme.successColor.withValues(alpha: 0.12),
-                    colors.surface,
-                  ],
+                  colors: [AppTheme.successColor.withValues(alpha: 0.12), colors.surface],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 )
@@ -647,7 +693,9 @@ class _DashboardPageState extends State<DashboardPage> {
           color: s.running ? null : colors.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: s.running ? AppTheme.successColor.withValues(alpha: 0.45) : colors.outlineVariant,
+            color: s.running
+                ? AppTheme.successColor.withValues(alpha: 0.45)
+                : colors.outlineVariant,
             width: s.running ? 1.5 : 1,
           ),
         ),
@@ -671,7 +719,9 @@ class _DashboardPageState extends State<DashboardPage> {
                           const SizedBox(width: 7),
                           Text(
                             status,
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                            style: Theme.of(
+                              context,
+                            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                           ),
                         ],
                       ),
@@ -680,7 +730,9 @@ class _DashboardPageState extends State<DashboardPage> {
                         s.running
                             ? (s.ftpsStatus ? tr(s, 'encrypted') : tr(s, 'plaintext'))
                             : '${tr(s, 'user')}: ${s.username}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -718,7 +770,9 @@ class _DashboardPageState extends State<DashboardPage> {
                       children: [
                         Text(
                           tr(s, 'networkInterface'),
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
                         ),
                         const SizedBox(width: 10),
                         Row(
@@ -738,9 +792,8 @@ class _DashboardPageState extends State<DashboardPage> {
                                             '${item['label']} · ${item['ip']}',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            style: Theme.of(context).textTheme.labelMedium
+                                                ?.copyWith(fontWeight: FontWeight.w600),
                                           ),
                                         ),
                                       )
@@ -759,7 +812,9 @@ class _DashboardPageState extends State<DashboardPage> {
                   ],
                   Text(
                     tr(s, 'address'),
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
                   ),
                   const SizedBox(height: 2),
                   SelectableText(
@@ -815,7 +870,11 @@ class _DashboardPageState extends State<DashboardPage> {
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: colors.outlineVariant),
                         ),
-                        child: QrImageView(data: s.address, size: 140, backgroundColor: Colors.white),
+                        child: QrImageView(
+                          data: s.address,
+                          size: 140,
+                          backgroundColor: Colors.white,
+                        ),
                       ),
                     ),
                   ],
@@ -834,7 +893,9 @@ class _DashboardPageState extends State<DashboardPage> {
                 child: s.anonymous
                     ? Text(
                         tr(s, 'readOnly'),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                       )
                     : Row(
                         children: [
@@ -844,7 +905,9 @@ class _DashboardPageState extends State<DashboardPage> {
                               children: [
                                 Text(
                                   '${tr(s, 'user')}: ${s.username}',
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
                                 ),
                                 Row(
                                   children: [
@@ -860,7 +923,9 @@ class _DashboardPageState extends State<DashboardPage> {
                                         overflow: TextOverflow.ellipsis,
                                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                           color: colors.onSurfaceVariant,
-                                          fontWeight: showPassword ? FontWeight.w600 : FontWeight.normal,
+                                          fontWeight: showPassword
+                                              ? FontWeight.w600
+                                              : FontWeight.normal,
                                         ),
                                       ),
                                     ),
@@ -873,7 +938,12 @@ class _DashboardPageState extends State<DashboardPage> {
                             visualDensity: VisualDensity.compact,
                             tooltip: showPassword ? 'Hide' : 'Show',
                             onPressed: () => setState(() => showPassword = !showPassword),
-                            icon: Icon(showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 18),
+                            icon: Icon(
+                              showPassword
+                                  ? Icons.visibility_off_rounded
+                                  : Icons.visibility_rounded,
+                              size: 18,
+                            ),
                           ),
                         ],
                       ),
@@ -884,12 +954,16 @@ class _DashboardPageState extends State<DashboardPage> {
               children: [
                 Text(
                   s.ftps ? tr(s, 'encrypted') : tr(s, 'plaintext'),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
                 ),
                 const Spacer(),
                 Text(
                   '${tr(s, 'maxClients')}: ${s.maxClients}',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
                 ),
               ],
             ),
@@ -941,7 +1015,10 @@ class _DashboardPageState extends State<DashboardPage> {
                   color: colors.errorContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(s.lastError, style: TextStyle(color: colors.onErrorContainer, fontSize: 12)),
+                child: Text(
+                  s.lastError,
+                  style: TextStyle(color: colors.onErrorContainer, fontSize: 12),
+                ),
               ),
             ],
           ],
@@ -961,14 +1038,28 @@ class _DashboardPageState extends State<DashboardPage> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             children: [
-              Expanded(child: _statTile(context, tr(s, 'uploaded'), sizeText(s.totalUploaded), AppTheme.successColor)),
+              Expanded(
+                child: _statTile(
+                  context,
+                  tr(s, 'uploaded'),
+                  sizeText(s.totalUploaded),
+                  AppTheme.successColor,
+                ),
+              ),
               Container(
                 width: 1,
                 height: 28,
                 margin: const EdgeInsets.symmetric(horizontal: 10),
                 color: colors.outlineVariant,
               ),
-              Expanded(child: _statTile(context, tr(s, 'downloaded'), sizeText(s.totalDownloaded), colors.primary)),
+              Expanded(
+                child: _statTile(
+                  context,
+                  tr(s, 'downloaded'),
+                  sizeText(s.totalDownloaded),
+                  colors.primary,
+                ),
+              ),
             ],
           ),
         ),
@@ -982,32 +1073,45 @@ class _DashboardPageState extends State<DashboardPage> {
               Expanded(
                 child: Text(
                   '${sizeText(s.uploadRate)}/s ↑  ·  ${sizeText(s.downloadRate)}/s ↓',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
               Text(
                 '${Duration(milliseconds: s.sessionElapsedMs).inMinutes} min',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                style: Theme.of(
+                  context,
+                ).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
               ),
             ],
           ),
         ),
       ),
       const SizedBox(height: 14),
-      Text(tr(s, 'transfers'), style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+      Text(
+        tr(s, 'transfers'),
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+      ),
       const SizedBox(height: 6),
       if (s.liveTransfers.isEmpty)
         Card(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 14),
             child: Center(
-              child: Text('—', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant)),
+              child: Text(
+                '—',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+              ),
             ),
           ),
         ),
       ...s.liveTransfers.entries.map((item) {
         final e = item.value;
-        final bytes = (e['bytes'] as num?)?.toDouble() ?? 0, size = (e['size'] as num?)?.toDouble() ?? 0;
+        final bytes = (e['bytes'] as num?)?.toDouble() ?? 0,
+            size = (e['size'] as num?)?.toDouble() ?? 0;
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Card(
@@ -1037,13 +1141,18 @@ class _DashboardPageState extends State<DashboardPage> {
                   const SizedBox(height: 6),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: LinearProgressIndicator(value: size > 0 ? (bytes / size).clamp(0, 1) : null, minHeight: 5),
+                    child: LinearProgressIndicator(
+                      value: size > 0 ? (bytes / size).clamp(0, 1) : null,
+                      minHeight: 5,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     '${e['direction']} · ${sizeText(bytes)}${size > 0 ? ' / ${sizeText(size)}' : ''} · '
                     '${sizeText((e['speedBytesPerSecond'] as num?) ?? 0)}/s',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -1063,7 +1172,9 @@ class _DashboardPageState extends State<DashboardPage> {
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: accent),
+          style: Theme.of(
+            c,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: accent),
         ),
         Text(
           title,
@@ -1170,13 +1281,19 @@ class _ServerPageState extends State<ServerPage> {
           onTap: () => _editNumber(context, tr(s, 'port'), 'port', s.port),
         ),
         ListTile(
-          title: Text('${tr(s, 'passive')} · from', style: const TextStyle(fontWeight: FontWeight.w600)),
+          title: Text(
+            '${tr(s, 'passive')} · from',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
           subtitle: Text('${s.passiveFrom}'),
           trailing: editBadge(context),
           onTap: () => _editNumber(context, 'Passive range start', 'passiveFrom', s.passiveFrom),
         ),
         ListTile(
-          title: Text('${tr(s, 'passive')} · to', style: const TextStyle(fontWeight: FontWeight.w600)),
+          title: Text(
+            '${tr(s, 'passive')} · to',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
           subtitle: Text('${s.passiveTo}'),
           trailing: editBadge(context),
           onTap: () => _editNumber(context, 'Passive range end', 'passiveTo', s.passiveTo),
@@ -1185,14 +1302,23 @@ class _ServerPageState extends State<ServerPage> {
           title: Text(tr(s, 'maxClients'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('${s.maxClients}'),
           trailing: editBadge(context),
-          onTap: () => _editNumber(context, tr(s, 'maxClients'), 'maxClients', s.maxClients, min: 1, max: 20),
+          onTap: () => _editNumber(
+            context,
+            tr(s, 'maxClients'),
+            'maxClients',
+            s.maxClients,
+            min: 1,
+            max: 20,
+          ),
         ),
       ], showHeaderIcon: false),
       section(context, tr(s, 'authentication'), [
         ListTile(
           title: Row(
             children: [
-              Expanded(child: Text(tr(s, 'user'), style: const TextStyle(fontWeight: FontWeight.w600))),
+              Expanded(
+                child: Text(tr(s, 'user'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
               proBadge(context),
             ],
           ),
@@ -1209,7 +1335,9 @@ class _ServerPageState extends State<ServerPage> {
         ListTile(
           title: Row(
             children: [
-              Expanded(child: Text(tr(s, 'password'), style: const TextStyle(fontWeight: FontWeight.w600))),
+              Expanded(
+                child: Text(tr(s, 'password'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
               proBadge(context),
             ],
           ),
@@ -1238,14 +1366,20 @@ class _ServerPageState extends State<ServerPage> {
         ),
         if (s.anonymous)
           ListTile(
-            title: Text(tr(s, 'changeGuestPermissions'), style: const TextStyle(fontWeight: FontWeight.w600)),
+            title: Text(
+              tr(s, 'changeGuestPermissions'),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () {
               if (s.running) {
                 notice(context, tr(s, 'stopServerFirst'));
                 return;
               }
-              Navigator.push(context, MaterialPageRoute(builder: (_) => AnonymousPermissionsPage(s)));
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => AnonymousPermissionsPage(s)),
+              );
             },
           ),
         Padding(
@@ -1258,79 +1392,91 @@ class _ServerPageState extends State<ServerPage> {
             ),
             clipBehavior: Clip.antiAlias,
             child: Column(
-            children: [
-              SwitchListTile(
-                activeThumbColor: brightGreen,
-                activeTrackColor: brightGreen.withValues(alpha: 0.45),
-                title: Text(
-                  tr(s, 'ftps'),
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: brightGreen),
-                ),
-                subtitle: Text(tr(s, 'encrypted')),
-                value: s.ftps,
-                onChanged: (v) async {
-                  await s.saveBool('ftps', v);
-                  if (context.mounted && s.running) notice(context, tr(s, 'restart'));
-                },
-              ),
-              if (s.ftps) ...[
-                ListTile(
+              children: [
+                SwitchListTile(
+                  activeThumbColor: brightGreen,
+                  activeTrackColor: brightGreen.withValues(alpha: 0.45),
                   title: Text(
-                    tr(s, 'cert'),
-                    style: const TextStyle(fontWeight: FontWeight.w600, color: brightGreen),
+                    tr(s, 'ftps'),
+                    style: const TextStyle(fontWeight: FontWeight.w700, color: brightGreen),
                   ),
-                  subtitle: Text(
-                    s.certificateUri.isNotEmpty
-                        ? 'Custom certificate selected'
-                        : 'Using built-in certificate (tap to choose your own)',
-                  ),
-                  trailing: s.certificateUri.isNotEmpty
-                      ? IconButton(
-                          tooltip: 'Use built-in certificate',
-                          icon: const Icon(Icons.restore_rounded, color: brightGreen),
-                          onPressed: () async {
-                            await s.clearCertificate();
-                            if (context.mounted && s.running) notice(context, tr(s, 'restart'));
-                          },
-                        )
-                      : Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: brightGreen.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(Icons.upload_file_rounded, color: brightGreen, size: 17),
-                        ),
-                  onTap: () async {
-                    await s.pickCertificate();
+                  subtitle: Text(tr(s, 'encrypted')),
+                  value: s.ftps,
+                  onChanged: (v) async {
+                    await s.saveBool('ftps', v);
+                    if (context.mounted && s.running) notice(context, tr(s, 'restart'));
                   },
                 ),
-                if (s.certificateUri.isNotEmpty)
+                if (s.ftps) ...[
                   ListTile(
                     title: Text(
-                      tr(s, 'certPassword'),
+                      tr(s, 'cert'),
                       style: const TextStyle(fontWeight: FontWeight.w600, color: brightGreen),
                     ),
-                    trailing: editBadge(context),
+                    subtitle: Text(
+                      s.certificateUri.isNotEmpty
+                          ? 'Custom certificate selected'
+                          : 'Using built-in certificate (tap to choose your own)',
+                    ),
+                    trailing: s.certificateUri.isNotEmpty
+                        ? IconButton(
+                            tooltip: 'Use built-in certificate',
+                            icon: const Icon(Icons.restore_rounded, color: brightGreen),
+                            onPressed: () async {
+                              await s.clearCertificate();
+                              if (context.mounted && s.running) notice(context, tr(s, 'restart'));
+                            },
+                          )
+                        : Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: brightGreen.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.upload_file_rounded,
+                              color: brightGreen,
+                              size: 17,
+                            ),
+                          ),
                     onTap: () async {
-                      final p = await askText(context, s, tr(s, 'certPassword'), secret: true);
-                      if (p != null) await s.setCertPassword(p);
+                      await s.pickCertificate();
                     },
                   ),
+                  if (s.certificateUri.isNotEmpty)
+                    ListTile(
+                      title: Text(
+                        tr(s, 'certPassword'),
+                        style: const TextStyle(fontWeight: FontWeight.w600, color: brightGreen),
+                      ),
+                      trailing: editBadge(context),
+                      onTap: () async {
+                        final p = await askText(context, s, tr(s, 'certPassword'), secret: true);
+                        if (p != null) await s.setCertPassword(p);
+                      },
+                    ),
+                ],
               ],
-            ],
-          ),
+            ),
           ),
         ),
         ListTile(
           title: Row(
             children: [
-              Expanded(child: Text(tr(s, 'extraUsers'), style: const TextStyle(fontWeight: FontWeight.w600))),
+              Expanded(
+                child: Text(
+                  tr(s, 'extraUsers'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
               proBadge(context),
             ],
           ),
           subtitle: Text('${s.extraUsers.length} accounts'),
-          trailing: Icon(s.isPro ? Icons.chevron_right_rounded : Icons.lock_outline, size: s.isPro ? 24 : 18),
+          trailing: Icon(
+            s.isPro ? Icons.chevron_right_rounded : Icons.lock_outline,
+            size: s.isPro ? 24 : 18,
+          ),
           onTap: () {
             if (!s.isPro) {
               showProRequired(context, s);
@@ -1365,7 +1511,8 @@ class _ServerPageState extends State<ServerPage> {
                     try {
                       await s.openUploadFolder();
                     } catch (e) {
-                      if (context.mounted) notice(context, 'File manager not available on this device');
+                      if (context.mounted)
+                        notice(context, 'File manager not available on this device');
                     }
                   },
                   icon: const Icon(Icons.folder_open_rounded, size: 18),
@@ -1373,7 +1520,8 @@ class _ServerPageState extends State<ServerPage> {
                 ),
                 TextButton.icon(
                   onPressed: () async {
-                    if (await confirm(context, 'Remove the selected upload folder?', s)) await s.clearUploadFolder();
+                    if (await confirm(context, 'Remove the selected upload folder?', s))
+                      await s.clearUploadFolder();
                   },
                   icon: const Icon(Icons.remove_circle_outline, size: 18),
                   label: Text(tr(s, 'removeUploadFolder')),
@@ -1390,59 +1538,55 @@ class _ServerPageState extends State<ServerPage> {
         context,
         tr(s, 'share'),
         [
-          if (s.shares.isEmpty)
-            ListTile(
-              title: Text(tr(s, 'noShares')),
-            ),
-          ...s.shares.map(
-            (e) {
-              final checked = selectedShareUris.contains(e.uri);
-              return ListTile(
-                leading: selectingShares
-                    ? Checkbox(
-                        value: checked,
-                        onChanged: (v) {
-                          setState(() {
-                            if (v == true) {
-                              selectedShareUris.add(e.uri);
-                            } else {
-                              selectedShareUris.remove(e.uri);
-                            }
-                          });
-                        },
-                      )
-                    : null,
-                title: Text(e.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(e.tree ? 'Folder' : 'File'),
-                onLongPress: () {
-                  setState(() {
-                    selectingShares = true;
-                    selectedShareUris.add(e.uri);
-                  });
-                },
-                onTap: selectingShares
-                    ? () {
+          if (s.shares.isEmpty) ListTile(title: Text(tr(s, 'noShares'))),
+          ...s.shares.map((e) {
+            final checked = selectedShareUris.contains(e.uri);
+            return ListTile(
+              leading: selectingShares
+                  ? Checkbox(
+                      value: checked,
+                      onChanged: (v) {
                         setState(() {
-                          if (checked) {
-                            selectedShareUris.remove(e.uri);
-                          } else {
+                          if (v == true) {
                             selectedShareUris.add(e.uri);
+                          } else {
+                            selectedShareUris.remove(e.uri);
                           }
                         });
-                      }
-                    : null,
-                trailing: selectingShares
-                    ? null
-                    : IconButton(
-                        tooltip: 'Remove',
-                        icon: const Icon(Icons.remove_circle_outline),
-                        onPressed: () async {
-                          if (await confirm(context, 'Remove ${e.name} from sharing?', s)) await s.removeShare(e.uri);
-                        },
-                      ),
-              );
-            },
-          ),
+                      },
+                    )
+                  : null,
+              title: Text(e.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(e.tree ? 'Folder' : 'File'),
+              onLongPress: () {
+                setState(() {
+                  selectingShares = true;
+                  selectedShareUris.add(e.uri);
+                });
+              },
+              onTap: selectingShares
+                  ? () {
+                      setState(() {
+                        if (checked) {
+                          selectedShareUris.remove(e.uri);
+                        } else {
+                          selectedShareUris.add(e.uri);
+                        }
+                      });
+                    }
+                  : null,
+              trailing: selectingShares
+                  ? null
+                  : IconButton(
+                      tooltip: 'Remove',
+                      icon: const Icon(Icons.remove_circle_outline),
+                      onPressed: () async {
+                        if (await confirm(context, 'Remove ${e.name} from sharing?', s))
+                          await s.removeShare(e.uri);
+                      },
+                    ),
+            );
+          }),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
             child: selectingShares
@@ -1480,7 +1624,11 @@ class _ServerPageState extends State<ServerPage> {
                             }
                           });
                         },
-                        child: Text(selectedShareUris.length == s.shares.length ? 'Deselect all' : 'Select all'),
+                        child: Text(
+                          selectedShareUris.length == s.shares.length
+                              ? 'Deselect all'
+                              : 'Select all',
+                        ),
                       ),
                       TextButton(
                         onPressed: () {
@@ -1535,7 +1683,12 @@ class _ServerPageState extends State<ServerPage> {
           return SwitchListTile(
             title: Row(
               children: [
-                Expanded(child: Text(tr(s, 'op_$name'), style: const TextStyle(fontWeight: FontWeight.w600))),
+                Expanded(
+                  child: Text(
+                    tr(s, 'op_$name'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
                 if (!isBasic) proBadge(context),
               ],
             ),
@@ -1562,48 +1715,74 @@ class _ServerPageState extends State<ServerPage> {
         ListTile(
           title: Row(
             children: [
-              Expanded(child: Text(tr(s, 'allowedCidrs'), style: const TextStyle(fontWeight: FontWeight.w600))),
+              Expanded(
+                child: Text(
+                  tr(s, 'allowedCidrs'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
               proBadge(context),
             ],
           ),
           subtitle: Text(s.allowCidrs.isEmpty ? tr(s, 'allLocalClients') : s.allowCidrs),
-          trailing: Icon(s.isPro ? Icons.chevron_right_rounded : Icons.lock_outline, size: s.isPro ? 24 : 18),
+          trailing: Icon(
+            s.isPro ? Icons.chevron_right_rounded : Icons.lock_outline,
+            size: s.isPro ? 24 : 18,
+          ),
           onTap: () {
             if (!s.isPro) {
               showProRequired(context, s);
               return;
             }
-            Navigator.push(context, MaterialPageRoute(builder: (_) => IpRulesPage(s, isAllow: true)));
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => IpRulesPage(s, isAllow: true)),
+            );
           },
         ),
         ListTile(
           title: Text(tr(s, 'blockedCidrs'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(s.blockCidrs.isEmpty ? tr(s, 'none') : s.blockCidrs),
           trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => IpRulesPage(s, isAllow: false))),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => IpRulesPage(s, isAllow: false)),
+          ),
         ),
         ListTile(
           title: Text(tr(s, 'uploadLimit'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('${s.maxUploadMb} MiB (0 = unlimited)'),
           trailing: editBadge(context),
-          onTap: () => _editNonNegative(context, tr(s, 'uploadLimit'), 'maxUploadMb', s.maxUploadMb),
+          onTap: () =>
+              _editNonNegative(context, tr(s, 'uploadLimit'), 'maxUploadMb', s.maxUploadMb),
         ),
         ListTile(
           title: Text(tr(s, 'uploadSpeed'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('${s.uploadLimitKbps} KiB/s (0 = unlimited)'),
           trailing: editBadge(context),
-          onTap: () => _editNonNegative(context, tr(s, 'uploadSpeed'), 'uploadLimitKbps', s.uploadLimitKbps),
+          onTap: () =>
+              _editNonNegative(context, tr(s, 'uploadSpeed'), 'uploadLimitKbps', s.uploadLimitKbps),
         ),
         ListTile(
           title: Text(tr(s, 'downloadSpeed'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('${s.downloadLimitKbps} KiB/s (0 = unlimited)'),
           trailing: editBadge(context),
-          onTap: () => _editNonNegative(context, tr(s, 'downloadSpeed'), 'downloadLimitKbps', s.downloadLimitKbps),
+          onTap: () => _editNonNegative(
+            context,
+            tr(s, 'downloadSpeed'),
+            'downloadLimitKbps',
+            s.downloadLimitKbps,
+          ),
         ),
         ListTile(
           title: Row(
             children: [
-              Expanded(child: Text(tr(s, 'overwrite'), style: const TextStyle(fontWeight: FontWeight.w600))),
+              Expanded(
+                child: Text(
+                  tr(s, 'overwrite'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
               proBadge(context),
             ],
           ),
@@ -1654,7 +1833,12 @@ class AnonymousPermissionsPage extends StatelessWidget {
               return SwitchListTile(
                 title: Row(
                   children: [
-                    Expanded(child: Text(tr(s, 'op_$name'), style: const TextStyle(fontWeight: FontWeight.w600))),
+                    Expanded(
+                      child: Text(
+                        tr(s, 'op_$name'),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
                     if (!isBasic) proBadge(context),
                   ],
                 ),
@@ -1735,7 +1919,10 @@ class _DevicesPageState extends State<DevicesPage> {
                     child: Icon(Icons.devices_other_rounded, size: 32, color: colors.outline),
                   ),
                   const SizedBox(height: 10),
-                  Text(tr(s, 'noClients'), style: TextStyle(color: colors.onSurfaceVariant, fontWeight: FontWeight.w500)),
+                  Text(
+                    tr(s, 'noClients'),
+                    style: TextStyle(color: colors.onSurfaceVariant, fontWeight: FontWeight.w500),
+                  ),
                 ],
               ),
             ),
@@ -1748,7 +1935,10 @@ class _DevicesPageState extends State<DevicesPage> {
                 shape: const Border(),
                 collapsedShape: const Border(),
                 leading: iconBadge(context, Icons.computer_rounded),
-                title: Text('${d.ip}:${d.port}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                title: Text(
+                  '${d.ip}:${d.port}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
                 subtitle: Text('${d.username} · ${moment(s, d.connectedAt)}'),
                 children: [
                   ListTile(
@@ -1767,7 +1957,8 @@ class _DevicesPageState extends State<DevicesPage> {
                         icon: const Icon(Icons.link_off_rounded),
                         label: Text(tr(s, 'disconnect')),
                         onPressed: () async {
-                          if (await confirm(context, 'Disconnect ${d.ip}?', s)) await s.disconnect(d.id);
+                          if (await confirm(context, 'Disconnect ${d.ip}?', s))
+                            await s.disconnect(d.id);
                         },
                       ),
                       const SizedBox(width: 12),
@@ -1786,7 +1977,9 @@ class _DevicesPageState extends State<DevicesPage> {
             Expanded(
               child: Text(
                 tr(s, 'history'),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
             IconButton(onPressed: reload, icon: const Icon(Icons.refresh_rounded)),
@@ -1797,47 +1990,46 @@ class _DevicesPageState extends State<DevicesPage> {
           future: history,
           builder: (context, snap) {
             if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-            if (snap.data!.isEmpty) return const Card(child: ListTile(title: Text('No previous sessions')));
+            if (snap.data!.isEmpty)
+              return const Card(child: ListTile(title: Text('No previous sessions')));
             return Column(
-              children: snap.data!
-                  .map(
-                    (e) {
-                      final active = e['ended'] == null;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Card(
-                          child: ListTile(
-                            leading: iconBadge(
-                              context,
-                              Icons.history_rounded,
-                              color: active ? AppTheme.successColor : colors.outline,
-                            ),
-                            title: Text(
-                              '${e['ip'] ?? ''} · ${e['username'] ?? 'guest'}',
-                              style: const TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                            subtitle: Text(moment(s, (e['started'] as num?)?.toInt() ?? 0)),
-                            trailing: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: (active ? AppTheme.successColor : colors.outline).withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                active ? tr(s, 'running') : tr(s, 'stopped'),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: active ? AppTheme.successColor : colors.onSurfaceVariant,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
+              children: snap.data!.map((e) {
+                final active = e['ended'] == null;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Card(
+                    child: ListTile(
+                      leading: iconBadge(
+                        context,
+                        Icons.history_rounded,
+                        color: active ? AppTheme.successColor : colors.outline,
+                      ),
+                      title: Text(
+                        '${e['ip'] ?? ''} · ${e['username'] ?? 'guest'}',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(moment(s, (e['started'] as num?)?.toInt() ?? 0)),
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: (active ? AppTheme.successColor : colors.outline).withValues(
+                            alpha: 0.12,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          active ? tr(s, 'running') : tr(s, 'stopped'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: active ? AppTheme.successColor : colors.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                      );
-                    },
-                  )
-                  .toList(),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
             );
           },
         ),
@@ -1864,7 +2056,9 @@ class _LogsPageState extends State<LogsPage> {
 
   int get since => dateRange?.start.millisecondsSinceEpoch ?? 0;
 
-  int get until => dateRange == null ? 0 : dateRange!.end.add(const Duration(days: 1)).millisecondsSinceEpoch - 1;
+  int get until => dateRange == null
+      ? 0
+      : dateRange!.end.add(const Duration(days: 1)).millisecondsSinceEpoch - 1;
 
   @override
   void initState() {
@@ -1914,7 +2108,11 @@ class _LogsPageState extends State<LogsPage> {
             ),
           ),
           const SizedBox(width: 6),
-          IconButton.filledTonal(tooltip: tr(s, 'refresh'), onPressed: reload, icon: const Icon(Icons.refresh_rounded)),
+          IconButton.filledTonal(
+            tooltip: tr(s, 'refresh'),
+            onPressed: reload,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
           const SizedBox(width: 4),
           IconButton.filledTonal(
             tooltip: tr(s, 'clear'),
@@ -1966,13 +2164,12 @@ class _LogsPageState extends State<LogsPage> {
             ),
           DropdownButton<String>(
             value: resultStatus,
-            items: [
-              '',
-              'ok',
-              'error',
-              'denied',
-              'info',
-            ].map((v) => DropdownMenuItem(value: v, child: Text(v.isEmpty ? tr(s, 'allStatuses') : v))).toList(),
+            items: ['', 'ok', 'error', 'denied', 'info']
+                .map(
+                  (v) =>
+                      DropdownMenuItem(value: v, child: Text(v.isEmpty ? tr(s, 'allStatuses') : v)),
+                )
+                .toList(),
             onChanged: (v) {
               resultStatus = v ?? '';
               offset = 0;
@@ -2062,64 +2259,66 @@ class _LogsPageState extends State<LogsPage> {
           }
           return Column(
             children: [
-              ...entries.map(
-                (e) {
-                  final res = (e['result'] ?? '').toString();
-                  final isErr = res == 'error' || res == 'denied';
-                  final isOk = res == 'ok';
-                  final badgeColor = isErr
-                      ? AppTheme.errorColor
-                      : isOk
-                      ? AppTheme.successColor
-                      : colors.primary;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Card(
-                      child: ListTile(
-                        leading: iconBadge(
-                          context,
-                          isErr ? Icons.error_outline_rounded : Icons.info_outline_rounded,
-                          color: badgeColor,
-                        ),
-                        title: Row(
-                          children: [
-                            Expanded(
+              ...entries.map((e) {
+                final res = (e['result'] ?? '').toString();
+                final isErr = res == 'error' || res == 'denied';
+                final isOk = res == 'ok';
+                final badgeColor = isErr
+                    ? AppTheme.errorColor
+                    : isOk
+                    ? AppTheme.successColor
+                    : colors.primary;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Card(
+                    child: ListTile(
+                      leading: iconBadge(
+                        context,
+                        isErr ? Icons.error_outline_rounded : Icons.info_outline_rounded,
+                        color: badgeColor,
+                      ),
+                      title: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${e['type'] ?? 'Event'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          if (res.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: badgeColor.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                               child: Text(
-                                '${e['type'] ?? 'Event'}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w700),
+                                res.toUpperCase(),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: badgeColor,
+                                ),
                               ),
                             ),
-                            if (res.isNotEmpty)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: badgeColor.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  res.toUpperCase(),
-                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: badgeColor),
-                                ),
-                              ),
-                          ],
-                        ),
-                        subtitle: Text(
-                          [
-                            '${moment(s, (e['time'] as num?)?.toInt() ?? 0)}${(e['ip'] ?? '').toString().isNotEmpty ? ' · ${e['ip']}' : ''}${(e['username'] ?? '').toString().isNotEmpty ? ' · ${e['username']}' : ''}',
-                            if ((e['path'] ?? '').toString().isNotEmpty) 'File: ${e['path']}',
-                            if ((e['message'] ?? '').toString().isNotEmpty) e['message'].toString(),
-                          ].join('\n'),
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        isThreeLine: true,
+                        ],
                       ),
+                      subtitle: Text(
+                        [
+                          '${moment(s, (e['time'] as num?)?.toInt() ?? 0)}${(e['ip'] ?? '').toString().isNotEmpty ? ' · ${e['ip']}' : ''}${(e['username'] ?? '').toString().isNotEmpty ? ' · ${e['username']}' : ''}',
+                          if ((e['path'] ?? '').toString().isNotEmpty) 'File: ${e['path']}',
+                          if ((e['message'] ?? '').toString().isNotEmpty) e['message'].toString(),
+                        ].join('\n'),
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      isThreeLine: true,
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              }),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -2165,7 +2364,11 @@ class SettingsPage extends StatelessWidget {
           subtitle: Text(tr(s, s.themeMode)),
           trailing: DropdownButton<String>(
             value: s.themeMode,
-            items: ['system', 'light', 'dark'].map((e) => DropdownMenuItem(value: e, child: Text(tr(s, e)))).toList(),
+            items: [
+              'system',
+              'light',
+              'dark',
+            ].map((e) => DropdownMenuItem(value: e, child: Text(tr(s, e)))).toList(),
             onChanged: (v) {
               if (v != null) s.saveString('theme', v);
             },
@@ -2216,11 +2419,16 @@ class SettingsPage extends StatelessWidget {
       ], showHeaderIcon: false),
       section(context, tr(s, 'lock'), [
         ListTile(
-          title: Text(tr(s, s.hasPin ? 'changePin' : 'setPin'), style: const TextStyle(fontWeight: FontWeight.w600)),
+          title: Text(
+            tr(s, s.hasPin ? 'changePin' : 'setPin'),
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => PinPadPage(s, mode: s.hasPin ? PinMode.changePin : PinMode.setPin)),
+            MaterialPageRoute(
+              builder: (_) => PinPadPage(s, mode: s.hasPin ? PinMode.changePin : PinMode.setPin),
+            ),
           ),
         ),
         if (s.hasPin)
@@ -2238,14 +2446,18 @@ class SettingsPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ListTile(
-              title: Text(tr(s, 'notification'), style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(
-                s.notificationGranted ? tr(s, 'done') : tr(s, 'notificationOptional'),
+              title: Text(
+                tr(s, 'notification'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
+              subtitle: Text(s.notificationGranted ? tr(s, 'done') : tr(s, 'notificationOptional')),
               trailing: s.notificationGranted
                   ? Text(
                       tr(s, 'done'),
-                      style: const TextStyle(color: AppTheme.successColor, fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        color: AppTheme.successColor,
+                        fontWeight: FontWeight.w700,
+                      ),
                     )
                   : null,
             ),
@@ -2259,7 +2471,10 @@ class SettingsPage extends StatelessWidget {
                       onPressed: () async {
                         final ok = await s.requestPermission('notification');
                         if (!ok && context.mounted) {
-                          notice(context, 'Enable notifications in Android App Settings if previously denied.');
+                          notice(
+                            context,
+                            'Enable notifications in Android App Settings if previously denied.',
+                          );
                         }
                       },
                       child: Text(tr(s, 'grant')),
@@ -2274,7 +2489,11 @@ class SettingsPage extends StatelessWidget {
           subtitle: Text('${s.retention} days'),
           trailing: DropdownButton<int>(
             value: s.retention,
-            items: const [7, 30, 90].map((e) => DropdownMenuItem(value: e, child: Text('$e days'))).toList(),
+            items: const [
+              7,
+              30,
+              90,
+            ].map((e) => DropdownMenuItem(value: e, child: Text('$e days'))).toList(),
             onChanged: (v) {
               if (v != null) s.setRetention(v);
             },
@@ -2283,7 +2502,7 @@ class SettingsPage extends StatelessWidget {
         ...['start', 'stop'].map(
           (operation) => Column(
             children: [
-                    ListTile(
+              ListTile(
                 title: Text(
                   operation == 'start' ? tr(s, 'scheduledStart') : tr(s, 'scheduledStop'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
@@ -2293,7 +2512,12 @@ class SettingsPage extends StatelessWidget {
                   value: s.scheduleEnabled(operation),
                   onChanged: (enabled) async {
                     final time = s.scheduleTime(operation).split(':');
-                    await s.setDailySchedule(operation, int.parse(time[0]), int.parse(time[1]), enabled);
+                    await s.setDailySchedule(
+                      operation,
+                      int.parse(time[0]),
+                      int.parse(time[1]),
+                      enabled,
+                    );
                     if (context.mounted) notice(context, tr(s, 'scheduleNotice'));
                   },
                 ),
@@ -2366,9 +2590,11 @@ class _PinPadPageState extends State<PinPadPage> {
   bool error = false;
 
   int get targetLength =>
-      (widget.mode == PinMode.unlock || widget.mode == PinMode.deletePin || (widget.mode == PinMode.changePin && step == 0))
-          ? widget.s.pinLength
-          : 4;
+      (widget.mode == PinMode.unlock ||
+          widget.mode == PinMode.deletePin ||
+          (widget.mode == PinMode.changePin && step == 0))
+      ? widget.s.pinLength
+      : 4;
 
   String get heading {
     final s = widget.s;
@@ -2579,13 +2805,17 @@ class _PinPadPageState extends State<PinPadPage> {
                   const SizedBox(height: 14),
                   Text(
                     heading,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     subheading,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                   ),
                   const SizedBox(height: 24),
                   Row(
@@ -2627,7 +2857,11 @@ class _PinPadPageState extends State<PinPadPage> {
                         for (var i = 0; i < 3; i++) ...[
                           if (i > 0) const SizedBox(width: 12),
                           Expanded(
-                            child: _keyButton(context, label: row[i], onTap: () => _tapDigit(row[i])),
+                            child: _keyButton(
+                              context,
+                              label: row[i],
+                              onTap: () => _tapDigit(row[i]),
+                            ),
                           ),
                         ],
                       ],
@@ -2679,7 +2913,9 @@ class ProPage extends StatelessWidget {
       const SizedBox(height: 22),
       Icon(Icons.workspace_premium_rounded, size: 78, color: Theme.of(context).colorScheme.primary),
       const SizedBox(height: 12),
-      Center(child: Text('FTP Server Pro', style: Theme.of(context).textTheme.headlineMedium)),
+      Center(
+        child: Text('FTP & FTPS Server Pro', style: Theme.of(context).textTheme.headlineMedium),
+      ),
       const SizedBox(height: 12),
       const Text(
         'More clients, multiple FTP accounts, fine-grained permissions, IP access rules, transfer limits, custom profiles, advanced logs and scheduled operations.',
@@ -2734,7 +2970,7 @@ class AboutPage extends StatelessWidget {
       const SizedBox(height: 50),
       Icon(Icons.hub_rounded, size: 88, color: Theme.of(context).colorScheme.primary),
       const SizedBox(height: 20),
-      const Center(child: Text('FTP Server · 0.1.0')),
+      const Center(child: Text('FTP & FTPS Server · 0.1.0')),
       const SizedBox(height: 8),
       const Center(child: Text('Flutter UI • Native Java FTP service • Android 7+')),
       const SizedBox(height: 22),
@@ -2765,7 +3001,9 @@ class _ProfilesPageState extends State<ProfilesPage> {
   void initState() {
     super.initState();
     try {
-      profiles = Map<String, dynamic>.from(jsonDecode(widget.state.preferences.getString('profiles') ?? '{}') as Map);
+      profiles = Map<String, dynamic>.from(
+        jsonDecode(widget.state.preferences.getString('profiles') ?? '{}') as Map,
+      );
     } catch (_) {
       profiles = {};
     }
@@ -2787,7 +3025,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
       'upload': s.upload,
       'download': s.download,
       for (final name in AppState.permissionNames) 'perm_$name': s.operationAllowed(name),
-      for (final name in AppState.permissionNames) 'anon_perm_$name': s.anonymousOperationAllowed(name),
+      for (final name in AppState.permissionNames)
+        'anon_perm_$name': s.anonymousOperationAllowed(name),
       'anonymous': s.anonymous,
       'ftps': s.ftps,
       'overwrite': s.overwrite,
@@ -2849,7 +3088,9 @@ class _ProfilesPageState extends State<ProfilesPage> {
                         child: Text(
                           tr(s, 'noProfilesFound'),
                           textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
                         ),
                       ),
                     )
@@ -2860,7 +3101,10 @@ class _ProfilesPageState extends State<ProfilesPage> {
                               padding: const EdgeInsets.only(bottom: 8),
                               child: Card(
                                 child: ListTile(
-                                  title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                  title: Text(
+                                    name,
+                                    style: const TextStyle(fontWeight: FontWeight.w600),
+                                  ),
                                   subtitle: const Text('Password not included'),
                                   onTap: () => load(name),
                                   trailing: IconButton(
@@ -2956,7 +3200,11 @@ class _ExtraUsersPageState extends State<ExtraUsersPage> {
     return Scaffold(
       appBar: AppBar(title: Text(tr(s, 'extraUsers'))),
       body: pageList([
-        FilledButton.icon(icon: const Icon(Icons.person_add_alt_1), label: Text(tr(s, 'addUser')), onPressed: add),
+        FilledButton.icon(
+          icon: const Icon(Icons.person_add_alt_1),
+          label: Text(tr(s, 'addUser')),
+          onPressed: add,
+        ),
         const SizedBox(height: 12),
         ...s.extraUsers.map(
           (account) => Padding(
@@ -2966,7 +3214,10 @@ class _ExtraUsersPageState extends State<ExtraUsersPage> {
                 shape: const Border(),
                 collapsedShape: const Border(),
                 leading: iconBadge(context, Icons.person_outline_rounded),
-                title: Text(account['username'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                title: Text(
+                  account['username'].toString(),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
                 subtitle: const Text('Individual FTP permissions · Password stored securely'),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
@@ -3008,15 +3259,11 @@ class _ExtraUsersPageState extends State<ExtraUsersPage> {
             ),
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.all(12),
-          child: Text('Changes require server restart.'),
-        ),
+        const Padding(padding: EdgeInsets.all(12), child: Text('Changes require server restart.')),
       ]),
     );
   }
 }
-
 
 class IpRulesPage extends StatefulWidget {
   final AppState s;
@@ -3096,9 +3343,7 @@ class _IpRulesPageState extends State<IpRulesPage> {
             Expanded(
               child: TextField(
                 controller: controller,
-                decoration: const InputDecoration(
-                  hintText: '192.168.1.50 or 192.168.1.0/24',
-                ),
+                decoration: const InputDecoration(hintText: '192.168.1.50 or 192.168.1.0/24'),
                 onSubmitted: (_) => _add(),
               ),
             ),
@@ -3128,7 +3373,10 @@ class _IpRulesPageState extends State<IpRulesPage> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Card(
               child: ListTile(
-                title: Text(item, style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'monospace')),
+                title: Text(
+                  item,
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'monospace'),
+                ),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline_rounded),
                   onPressed: () => _remove(item),

@@ -7,34 +7,92 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class ServerConfig {
+    final List<UserAccount> users = new ArrayList<>();
+    final List<Share> shares = new java.util.concurrent.CopyOnWriteArrayList<>();
     int port, passiveFrom, passiveTo, maxClients, maxTransfers, idleSeconds;
     String username, password, welcome, overwrite, uploadUri;
     long maxUploadBytes, uploadBytesPerSecond, downloadBytesPerSecond;
     String allowedCidrs, blockedCidrs;
     volatile Share uploadFolder;
-    final List<UserAccount> users = new ArrayList<>();
+    JSONObject anonymousPermissions;
+    boolean anonymous, upload, download, delete, rename, mkdir, rmdir, list, cwd, resume;
+    boolean ftps;
+    String pkcs12Uri, pkcs12Password;
 
-    static final class UserAccount {
-        final String username, password;
-        final JSONObject permissions;
-
-        UserAccount(String username, String password, JSONObject permissions) {
-            this.username = username;
-            this.password = password;
-            this.permissions = permissions;
+    static ServerConfig parse(String input) throws Exception {
+        JSONObject j = new JSONObject(input);
+        ServerConfig c = new ServerConfig();
+        c.port = j.optInt("port", 2121);
+        c.passiveFrom = j.optInt("passiveFrom", 30000);
+        c.passiveTo = j.optInt("passiveTo", 30100);
+        c.maxClients = Math.max(1, Math.min(20, j.optInt("maxClients", 1)));
+        c.maxTransfers = Math.max(1, Math.min(10, j.optInt("maxTransfers", Math.max(2, c.maxClients))));
+        c.idleSeconds = Math.max(30, Math.min(3600, j.optInt("idleSeconds", 300)));
+        c.username = j.optString("username", "ftpuser");
+        c.password = j.optString("password", "");
+        c.anonymous = j.optBoolean("anonymous", false);
+        c.upload = j.optBoolean("upload", true);
+        c.download = j.optBoolean("download", true);
+        c.anonymousPermissions = j.optJSONObject("anonymousPermissions");
+        JSONObject permissions = j.optJSONObject("permissions");
+        c.list = permissions == null || permissions.optBoolean("list", true);
+        c.cwd = permissions == null || permissions.optBoolean("cwd", true);
+        c.delete = permissions != null && permissions.optBoolean("delete", false);
+        c.rename = permissions != null && permissions.optBoolean("rename", false);
+        c.mkdir = permissions != null && permissions.optBoolean("mkdir", false);
+        c.rmdir = permissions != null && permissions.optBoolean("rmdir", false);
+        c.resume = permissions == null || permissions.optBoolean("resume", true);
+        c.allowedCidrs = j.optString("allowedCidrs", "");
+        c.blockedCidrs = j.optString("blockedCidrs", "");
+        c.maxUploadBytes = Math.max(0L, j.optLong("maxUploadBytes", 0L));
+        c.uploadBytesPerSecond = Math.max(0L, j.optLong("uploadBytesPerSecond", 0L));
+        c.downloadBytesPerSecond = Math.max(0L, j.optLong("downloadBytesPerSecond", 0L));
+        IpRules.parse(c.allowedCidrs);
+        IpRules.parse(c.blockedCidrs);
+        c.uploadFolder = parseUpload(j.optJSONObject("uploadFolder"));
+        c.overwrite = j.optString("overwrite", "reject");
+        if (!c.overwrite.equals("reject") && !c.overwrite.equals("overwrite") && !c.overwrite.equals("rename"))
+            throw new IllegalArgumentException("Unsupported overwrite policy");
+        JSONArray users = j.optJSONArray("users");
+        if (users != null) {
+            if (users.length() > 10) throw new IllegalArgumentException("Too many FTP accounts");
+            for (int i = 0; i < users.length(); i++) {
+                JSONObject item = users.getJSONObject(i);
+                String name = item.optString("username", "");
+                String password = item.optString("password", "");
+                if (name.isEmpty() || password.isEmpty() || name.equalsIgnoreCase("anonymous") || name.equals(c.username))
+                    throw new IllegalArgumentException("Invalid extra FTP account");
+                for (UserAccount prior : c.users)
+                    if (prior.username.equals(name)) throw new IllegalArgumentException("Duplicate FTP account");
+                c.users.add(new UserAccount(name, password, item.optJSONObject("permissions") == null ? new JSONObject() : item.getJSONObject("permissions")));
+            }
         }
+        c.welcome = "Welcome to FTP & FTPS Server";
+        c.ftps = j.optBoolean("ftps", false);
+        c.pkcs12Uri = j.optString("pkcs12Uri", "");
+        c.pkcs12Password = j.optString("pkcs12Password", "");
+        if (c.port < 1024 || c.port > 65535) throw new IllegalArgumentException("Invalid FTP port");
+        if (c.passiveFrom < 1024 || c.passiveTo > 65535 || c.passiveTo < c.passiveFrom ||
+                c.passiveTo - c.passiveFrom > 2000) throw new IllegalArgumentException("Invalid passive range");
+        if (c.username.isBlank() && !c.anonymous) throw new IllegalArgumentException("Username is required");
+        if (c.password.isEmpty() && !c.anonymous) throw new IllegalArgumentException("Password is required");
+        JSONArray a = j.optJSONArray("shares");
+        c.replaceShares(a);
+        if (c.shares.isEmpty() && c.uploadFolder == null) throw new IllegalArgumentException("Select shared content or an Upload folder");
+        if (c.upload && c.uploadFolder == null) throw new IllegalArgumentException("Select a dedicated Upload folder");
+        return c;
+    }
 
-        boolean allows(String permission, boolean fallback) {
-            return permissions.optBoolean(permission, fallback);
-        }
+    static Share parseUpload(JSONObject j) throws Exception {
+        if (j == null || j.optString("uri", "").isEmpty()) return null;
+        if (!j.optBoolean("tree", false)) throw new IllegalArgumentException("Upload folder must be a folder");
+        return new Share("Uploads", j.getString("uri"), true);
     }
 
     UserAccount account(String username) {
         for (UserAccount u : users) if (u.username.equals(username)) return u;
         return null;
     }
-
-    JSONObject anonymousPermissions;
 
     boolean permitted(String operation, UserAccount account, boolean guest) {
         if (guest) {
@@ -92,80 +150,6 @@ final class ServerConfig {
         return account == null ? fallback : account.allows(operation, fallback);
     }
 
-    boolean anonymous, upload, download, delete, rename, mkdir, rmdir, list, cwd, resume;
-    boolean ftps;
-    String pkcs12Uri, pkcs12Password;
-    final List<Share> shares = new java.util.concurrent.CopyOnWriteArrayList<>();
-
-    static ServerConfig parse(String input) throws Exception {
-        JSONObject j = new JSONObject(input);
-        ServerConfig c = new ServerConfig();
-        c.port = j.optInt("port", 2121);
-        c.passiveFrom = j.optInt("passiveFrom", 30000);
-        c.passiveTo = j.optInt("passiveTo", 30100);
-        c.maxClients = Math.max(1, Math.min(20, j.optInt("maxClients", 1)));
-        c.maxTransfers = Math.max(1, Math.min(10, j.optInt("maxTransfers", Math.max(2, c.maxClients))));
-        c.idleSeconds = Math.max(30, Math.min(3600, j.optInt("idleSeconds", 300)));
-        c.username = j.optString("username", "ftpuser");
-        c.password = j.optString("password", "");
-        c.anonymous = j.optBoolean("anonymous", false);
-        c.upload = j.optBoolean("upload", true);
-        c.download = j.optBoolean("download", true);
-        c.anonymousPermissions = j.optJSONObject("anonymousPermissions");
-        JSONObject permissions = j.optJSONObject("permissions");
-        c.list = permissions == null || permissions.optBoolean("list", true);
-        c.cwd = permissions == null || permissions.optBoolean("cwd", true);
-        c.delete = permissions != null && permissions.optBoolean("delete", false);
-        c.rename = permissions != null && permissions.optBoolean("rename", false);
-        c.mkdir = permissions != null && permissions.optBoolean("mkdir", false);
-        c.rmdir = permissions != null && permissions.optBoolean("rmdir", false);
-        c.resume = permissions == null || permissions.optBoolean("resume", true);
-        c.allowedCidrs = j.optString("allowedCidrs", "");
-        c.blockedCidrs = j.optString("blockedCidrs", "");
-        c.maxUploadBytes = Math.max(0L, j.optLong("maxUploadBytes", 0L));
-        c.uploadBytesPerSecond = Math.max(0L, j.optLong("uploadBytesPerSecond", 0L));
-        c.downloadBytesPerSecond = Math.max(0L, j.optLong("downloadBytesPerSecond", 0L));
-        IpRules.parse(c.allowedCidrs);
-        IpRules.parse(c.blockedCidrs);
-        c.uploadFolder = parseUpload(j.optJSONObject("uploadFolder"));
-        c.overwrite = j.optString("overwrite", "reject");
-        if (!c.overwrite.equals("reject") && !c.overwrite.equals("overwrite") && !c.overwrite.equals("rename"))
-            throw new IllegalArgumentException("Unsupported overwrite policy");
-        JSONArray users = j.optJSONArray("users");
-        if (users != null) {
-            if (users.length() > 10) throw new IllegalArgumentException("Too many FTP accounts");
-            for (int i = 0; i < users.length(); i++) {
-                JSONObject item = users.getJSONObject(i);
-                String name = item.optString("username", "");
-                String password = item.optString("password", "");
-                if (name.isEmpty() || password.isEmpty() || name.equalsIgnoreCase("anonymous") || name.equals(c.username))
-                    throw new IllegalArgumentException("Invalid extra FTP account");
-                for (UserAccount prior : c.users) if (prior.username.equals(name)) throw new IllegalArgumentException("Duplicate FTP account");
-                c.users.add(new UserAccount(name, password, item.optJSONObject("permissions") == null ? new JSONObject() : item.getJSONObject("permissions")));
-            }
-        }
-        c.welcome = "Welcome to FTP Server";
-        c.ftps = j.optBoolean("ftps", false);
-        c.pkcs12Uri = j.optString("pkcs12Uri", "");
-        c.pkcs12Password = j.optString("pkcs12Password", "");
-        if (c.port < 1024 || c.port > 65535) throw new IllegalArgumentException("Invalid FTP port");
-        if (c.passiveFrom < 1024 || c.passiveTo > 65535 || c.passiveTo < c.passiveFrom ||
-                c.passiveTo - c.passiveFrom > 2000) throw new IllegalArgumentException("Invalid passive range");
-        if (c.username.isBlank() && !c.anonymous) throw new IllegalArgumentException("Username is required");
-        if (c.password.isEmpty() && !c.anonymous) throw new IllegalArgumentException("Password is required");
-        JSONArray a = j.optJSONArray("shares");
-        c.replaceShares(a);
-        if (c.shares.isEmpty() && c.uploadFolder == null) throw new IllegalArgumentException("Select shared content or an Upload folder");
-        if (c.upload && c.uploadFolder == null) throw new IllegalArgumentException("Select a dedicated Upload folder");
-        return c;
-    }
-
-    static Share parseUpload(JSONObject j) throws Exception {
-        if (j == null || j.optString("uri", "").isEmpty()) return null;
-        if (!j.optBoolean("tree", false)) throw new IllegalArgumentException("Upload folder must be a folder");
-        return new Share("Uploads", j.getString("uri"), true);
-    }
-
     synchronized void setUploadFolder(String json) throws Exception {
         uploadFolder = json == null || json.isEmpty() ? null : parseUpload(new JSONObject(json));
     }
@@ -178,7 +162,8 @@ final class ServerConfig {
             String uri = s.getString("uri");
             boolean tree = s.optBoolean("tree", true);
             if (name.isBlank() || name.equals(".") || name.equals("..") || name.contains("/") || name.contains("\\") || name.contains("\r") || name.contains("\n") ||
-                    name.startsWith(".") || name.equalsIgnoreCase("Uploads")) throw new IllegalArgumentException("Invalid shared item name");
+                    name.startsWith(".") || name.equalsIgnoreCase("Uploads"))
+                throw new IllegalArgumentException("Invalid shared item name");
             for (Share previous : next)
                 if (previous.name.equalsIgnoreCase(name))
                     throw new IllegalArgumentException("Duplicate share name: " + name);
@@ -186,6 +171,21 @@ final class ServerConfig {
         }
         shares.clear();
         shares.addAll(next);
+    }
+
+    static final class UserAccount {
+        final String username, password;
+        final JSONObject permissions;
+
+        UserAccount(String username, String password, JSONObject permissions) {
+            this.username = username;
+            this.password = password;
+            this.permissions = permissions;
+        }
+
+        boolean allows(String permission, boolean fallback) {
+            return permissions.optBoolean(permission, fallback);
+        }
     }
 
     static final class Share {

@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+
 import 'package:cryptography/cryptography.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'settings.dart';
 
 class FtpNative {
@@ -53,7 +54,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   static const String defaultPassword = '1234';
 
   late SharedPreferences preferences;
-  static const secure = FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
+  static const secure = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
   StreamSubscription<dynamic>? _events;
   Timer? _ticker;
   bool ready = false, running = false, starting = false;
@@ -89,7 +92,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   bool operationAllowed(String name) =>
       preferences.getBool('perm_$name') ??
-      (name == 'upload' || name == 'download' || name == 'list' || name == 'cwd' || name == 'resume');
+      (name == 'upload' ||
+          name == 'download' ||
+          name == 'list' ||
+          name == 'cwd' ||
+          name == 'resume');
 
   bool effectiveOperationAllowed(String name) {
     if (name == 'upload' || name == 'download') return operationAllowed(name);
@@ -138,7 +145,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   int get retention => preferences.getInt('retention') ?? 30;
 
-  String get username => isPro ? (preferences.getString('username') ?? defaultUsername) : defaultUsername;
+  String get username =>
+      isPro ? (preferences.getString('username') ?? defaultUsername) : defaultUsername;
 
   bool get anonymous => preferences.getBool('anonymous') ?? false;
 
@@ -185,7 +193,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   String get address {
     final host = effectiveIp;
-    return host.contains(' ') || host == 'Unavailable' ? '' : 'ftp://${host.contains(':') ? '[$host]' : host}:$port';
+    return host.contains(' ') || host == 'Unavailable'
+        ? ''
+        : 'ftp://${host.contains(':') ? '[$host]' : host}:$port';
   }
 
   Future<void> initialize() async {
@@ -212,13 +222,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     locked = hasPin;
     final raw = preferences.getString('shares') ?? '[]';
     try {
-      shares = (jsonDecode(raw) as List).map((e) => ShareEntry.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+      shares = (jsonDecode(raw) as List)
+          .map((e) => ShareEntry.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
     } catch (_) {
       shares = [];
     }
     try {
       final item = jsonDecode(preferences.getString('uploadFolder') ?? 'null');
-      uploadFolder = item == null ? null : ShareEntry.fromJson(Map<String, dynamic>.from(item as Map));
+      uploadFolder = item == null
+          ? null
+          : ShareEntry.fromJson(Map<String, dynamic>.from(item as Map));
     } catch (_) {
       uploadFolder = null;
     }
@@ -248,7 +262,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       ip = (raw['ip'] ?? 'Unavailable').toString();
       availableIps = (raw['ips'] as List? ?? [])
           .whereType<Map>()
-          .map((e) => {'label': (e['label'] ?? '').toString(), 'ip': (e['ip'] ?? '').toString(), 'interface': (e['interface'] ?? '').toString()})
+          .map(
+            (e) => {
+              'label': (e['label'] ?? '').toString(),
+              'ip': (e['ip'] ?? '').toString(),
+              'interface': (e['interface'] ?? '').toString(),
+            },
+          )
           .where((e) => e['ip']!.isNotEmpty)
           .toList();
       if (selectedIp != null && !availableIps.any((e) => e['ip'] == selectedIp)) {
@@ -324,7 +344,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<bool> get hasPassword async =>
       !isPro || (await secure.read(key: 'ftpPassword') ?? '').isNotEmpty;
 
-  Future<void> setCertPassword(String value) => secure.write(key: 'certificatePassword', value: value);
+  Future<void> setCertPassword(String value) =>
+      secure.write(key: 'certificatePassword', value: value);
 
   Future<void> addShares(bool folder) async {
     final results = await FtpNative.call<List<dynamic>>(folder ? 'pickTree' : 'pickFiles');
@@ -332,7 +353,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     for (final raw in results) {
       final item = ShareEntry.fromJson(Map<String, dynamic>.from(raw as Map));
       if (shares.any((e) => e.uri == item.uri)) continue;
-      final rawSegment = item.name.split(RegExp(r'[/\\]')).where((e) => e.trim().isNotEmpty).lastOrNull ?? item.name;
+      final rawSegment =
+          item.name.split(RegExp(r'[/\\]')).where((e) => e.trim().isNotEmpty).lastOrNull ??
+          item.name;
       final clean = rawSegment.replaceFirst(RegExp(r'^\.+'), '').trim();
       final base = clean.isEmpty
           ? 'Shared'
@@ -354,7 +377,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _syncShares() async {
     if (running) {
-      await FtpNative.call<bool>('updateShares', {'shares': jsonEncode(shares.map((e) => e.toJson()).toList())});
+      await FtpNative.call<bool>('updateShares', {
+        'shares': jsonEncode(shares.map((e) => e.toJson()).toList()),
+      });
     }
   }
 
@@ -382,7 +407,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (!item.tree) throw StateError('Choose a folder, not a file');
     uploadFolder = ShareEntry(item.name, item.uri, true);
     await preferences.setString('uploadFolder', jsonEncode(uploadFolder!.toJson()));
-    if (running) await FtpNative.call<bool>('updateUploadFolder', {'folder': jsonEncode(uploadFolder!.toJson())});
+    if (running)
+      await FtpNative.call<bool>('updateUploadFolder', {
+        'folder': jsonEncode(uploadFolder!.toJson()),
+      });
     notifyListeners();
   }
 
@@ -447,7 +475,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<bool> requestPermission(String type) async {
-    final ok = await FtpNative.call<bool>(type == 'network' ? 'networkPermission' : 'notificationPermission') ?? false;
+    final ok =
+        await FtpNative.call<bool>(
+          type == 'network' ? 'networkPermission' : 'notificationPermission',
+        ) ??
+        false;
     await permissions();
     return ok;
   }
@@ -459,8 +491,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       throw StateError('Wi-Fi or Hotspot is required to start the server.');
     }
     if (port < 1024 || port > 65535) throw StateError('Port must be 1024–65535');
-    if (shares.isEmpty && uploadFolder == null) throw StateError('Choose shared files or an Upload folder');
-    if (upload && uploadFolder == null) throw StateError('Select a dedicated Upload folder before enabling uploads');
+    if (shares.isEmpty && uploadFolder == null)
+      throw StateError('Choose shared files or an Upload folder');
+    if (upload && uploadFolder == null)
+      throw StateError('Select a dedicated Upload folder before enabling uploads');
     if (!await checkPersistedAccess()) throw StateError('Re-grant access to selected folders');
     final password = isPro ? (await secure.read(key: 'ftpPassword') ?? '') : defaultPassword;
     activePassword = password;
@@ -491,7 +525,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         'allowedCidrs': allowCidrs,
         'blockedCidrs': blockCidrs,
         'permissions': {for (final name in permissionNames) name: effectiveOperationAllowed(name)},
-        'anonymousPermissions': {for (final name in permissionNames) name: effectiveAnonymousOperationAllowed(name)},
+        'anonymousPermissions': {
+          for (final name in permissionNames) name: effectiveAnonymousOperationAllowed(name),
+        },
         'users': isPro ? extraUsers : <Map<String, dynamic>>[],
         'ftps': ftps,
         'pkcs12Uri': certificateUri,
@@ -505,7 +541,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         if (running || lastError.isNotEmpty) break;
       }
       if (!running)
-        throw StateError(lastError.isNotEmpty ? lastError : 'FTP service did not start. Check notifications and logs.');
+        throw StateError(
+          lastError.isNotEmpty
+              ? lastError
+              : 'FTP service did not start. Check notifications and logs.',
+        );
     } catch (e) {
       starting = false;
       lastError = e.toString();
@@ -547,7 +587,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       'from': from,
       'to': to,
     });
-    return ((jsonDecode(raw ?? '[]')) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    return ((jsonDecode(raw ?? '[]')) as List)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
   }
 
   Future<void> clearLogs() async {
@@ -563,7 +605,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool scheduleEnabled(String op) => preferences.getBool('schedule_${op}_enabled') ?? false;
 
   Future<void> setDailySchedule(String op, int hour, int minute, bool enabled) async {
-    await FtpNative.call<bool>('scheduleServer', {'operation': op, 'hour': hour, 'minute': minute, 'enabled': enabled});
+    await FtpNative.call<bool>('scheduleServer', {
+      'operation': op,
+      'hour': hour,
+      'minute': minute,
+      'enabled': enabled,
+    });
     await preferences.setBool('schedule_${op}_enabled', enabled);
     await preferences.setString(
       'schedule_${op}_time',

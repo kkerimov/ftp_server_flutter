@@ -66,7 +66,8 @@ public final class ScheduleReceiver extends BroadcastReceiver {
             String config = BootConfigStore.load(c);
             if (config == null) return;
             if (android.os.Build.VERSION.SDK_INT >= 37 &&
-                    c.checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK") != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+                    c.checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                return;
             ContextCompat.startForegroundService(c, new Intent(c, FtpService.class).setAction(FtpService.ACTION_START)
                     .putExtra(FtpService.CONFIG, config));
         } catch (Exception e) {

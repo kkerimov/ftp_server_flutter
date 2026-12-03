@@ -2,7 +2,7 @@ import 'app_state.dart';
 
 final Map<String, Map<String, String>> translations = {
   'en': {
-    'app': 'FTP Server',
+    'app': 'FTP & FTPS Server',
     'dashboard': 'Dashboard',
     'server': 'Server',
     'devices': 'Devices',
@@ -46,7 +46,8 @@ final Map<String, Map<String, String>> translations = {
     'anonymousPermissions': 'Guest (anonymous) permissions',
     'changeGuestPermissions': 'Change guest permissions',
     'stopServerFirst': 'Stop the server before changing guest permissions.',
-    'noProfilesFound': 'No saved profile found.\nSave profiles to easily reuse different settings in different sessions.',
+    'noProfilesFound':
+        'No saved profile found.\nSave profiles to easily reuse different settings in different sessions.',
     'removeSelected': 'Remove selected',
     'select': 'Select',
     'save': 'Save',
@@ -92,7 +93,8 @@ final Map<String, Map<String, String>> translations = {
     'clock': 'Time format',
     'retention': 'Log retention',
     'notification': 'Notifications',
-    'notificationOptional': 'Optional — The server can still run in the background without notifications.',
+    'notificationOptional':
+        'Optional — The server can still run in the background without notifications.',
     'skip': 'Skip',
     'skipped': 'Skipped',
     'networkAccess': 'Wi-Fi & nearby device access',
@@ -161,7 +163,7 @@ final Map<String, Map<String, String>> translations = {
     'dateFilter': 'Filter by date',
   },
   'az': {
-    'app': 'FTP Server',
+    'app': 'FTP & FTPS Server',
     'dashboard': 'İdarə paneli',
     'server': 'Server',
     'devices': 'Cihazlar',
@@ -243,7 +245,8 @@ final Map<String, Map<String, String>> translations = {
     'clock': 'Saat formatı',
     'retention': 'Jurnal müddəti',
     'notification': 'Bildirişlər',
-    'notificationOptional': 'İstəyə bağlı — Server bildirişlər olmadan da arxa planda işləyə bilər.',
+    'notificationOptional':
+        'İstəyə bağlı — Server bildirişlər olmadan da arxa planda işləyə bilər.',
     'skip': 'Keç',
     'skipped': 'Keçildi',
     'networkAccess': 'Wi-Fi və yaxınlıqdakı cihazlara giriş',
@@ -288,7 +291,8 @@ final Map<String, Map<String, String>> translations = {
     'exportJson': 'JSON ixrac et',
     'exportSaved': 'İxrac saxlanıldı',
     'autoStart': 'Yenidən başladıqda serveri aç',
-    'autoStartHelp': 'İstəyə bağlıdır. Android məhdudlaşdıra bilər. Ayarlar Keystore ilə şifrələnir.',
+    'autoStartHelp':
+        'İstəyə bağlıdır. Android məhdudlaşdıra bilər. Ayarlar Keystore ilə şifrələnir.',
     'extraUsers': 'Əlavə FTP istifadəçiləri',
     'addUser': 'FTP istifadəçisi əlavə et',
     'op_upload': 'Yükləmə',
@@ -307,7 +311,8 @@ final Map<String, Map<String, String>> translations = {
         'Planlı əməliyyatlar təxminidir; şifrəli ayarlar üçün server bir dəfə açılmalıdır. Android fon başlatmasını məhdudlaşdıra bilər.',
     'accessRevoked': 'Yaddaşa giriş ləğv edilib',
     'reselectFolder': 'Yükləmə qovluğunu seç',
-    'recoveryHint': 'İcazəsi itmiş paylaşım mənbələrini Server bölməsində yenidən seçin və ya silin.',
+    'recoveryHint':
+        'İcazəsi itmiş paylaşım mənbələrini Server bölməsində yenidən seçin və ya silin.',
     'sessionDuration': 'Sessiya müddəti',
     'dateFilter': 'Tarix üzrə süzgəc',
   },
@@ -458,7 +463,8 @@ final Map<String, Map<String, String>> translations = {
         'Zamanlanmış işlemler yaklaşık saatlerde olur; ayarları şifrelemek için sunucu önce bir kez başlatılmalıdır. Android arka plan başlatmasını kısıtlayabilir.',
     'accessRevoked': 'Depolama erişimi iptal edildi',
     'reselectFolder': 'Yükleme klasörü seç',
-    'recoveryHint': 'Artık erişilemeyen paylaşım kaynaklarını Sunucu ayarlarında yeniden seçin veya kaldırın.',
+    'recoveryHint':
+        'Artık erişilemeyen paylaşım kaynaklarını Sunucu ayarlarında yeniden seçin veya kaldırın.',
     'sessionDuration': 'Oturum süresi',
     'dateFilter': 'Tarihe göre filtrele',
   },
@@ -615,4 +621,5 @@ final Map<String, Map<String, String>> translations = {
   },
 };
 
-String tr(AppState state, String key) => translations[state.language]?[key] ?? translations['en']?[key] ?? key;
+String tr(AppState state, String key) =>
+    translations[state.language]?[key] ?? translations['en']?[key] ?? key;

@@ -1,10 +1,12 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import 'app_state.dart';
-import 'strings.dart';
-import 'screens.dart';
 import 'app_theme.dart';
+import 'screens.dart';
 import 'settings.dart';
+import 'strings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -55,7 +57,8 @@ class _AppGateState extends State<AppGate> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    animation = AnimationController(vsync: this, duration: const Duration(milliseconds: 800))..forward();
+    animation = AnimationController(vsync: this, duration: const Duration(milliseconds: 800))
+      ..forward();
     Future<void>.delayed(const Duration(milliseconds: 950), () {
       if (mounted) setState(() => splash = false);
     });
@@ -77,9 +80,10 @@ class _AppGateState extends State<AppGate> with SingleTickerProviderStateMixin {
           child: FadeTransition(
             opacity: animation,
             child: ScaleTransition(
-              scale: Tween<double>(begin: 0.92, end: 1.0).animate(
-                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-              ),
+              scale: Tween<double>(
+                begin: 0.92,
+                end: 1.0,
+              ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -98,7 +102,9 @@ class _AppGateState extends State<AppGate> with SingleTickerProviderStateMixin {
                   const SizedBox(height: 22),
                   Text(
                     tr(s, 'app'),
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 8),
                   Container(
@@ -156,7 +162,9 @@ class _HomeShellState extends State<HomeShell> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
               decoration: BoxDecoration(
-                color: s.running ? AppTheme.successColor.withValues(alpha: 0.14) : colors.surfaceContainerHigh,
+                color: s.running
+                    ? AppTheme.successColor.withValues(alpha: 0.14)
+                    : colors.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -184,12 +192,18 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         actions: [
-          if (index == 0) IconButton(tooltip: tr(s, 'refresh'), icon: const Icon(Icons.refresh_rounded), onPressed: s.refresh),
+          if (index == 0)
+            IconButton(
+              tooltip: tr(s, 'refresh'),
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: s.refresh,
+            ),
           if (!isAppActive)
             IconButton(
               tooltip: tr(s, 'pro'),
               icon: const Icon(Icons.workspace_premium_rounded, color: AppTheme.proGold),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProPage(s))),
+              onPressed: () =>
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => ProPage(s))),
             ),
         ],
       ),
