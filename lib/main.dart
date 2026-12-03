@@ -90,14 +90,10 @@ class _AppGateState extends State<AppGate> with SingleTickerProviderStateMixin {
                   Container(
                     padding: const EdgeInsets.all(28),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [colors.primaryContainer, colors.secondaryContainer],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(Icons.hub_rounded, size: 68, color: colors.primary),
+                    child: Image.asset("assets/images/logo.png"),
                   ),
                   const SizedBox(height: 22),
                   Text(
