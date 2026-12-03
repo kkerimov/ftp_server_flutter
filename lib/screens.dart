@@ -48,6 +48,19 @@ Widget iconBadge(BuildContext context, IconData icon, {Color? color, double size
   );
 }
 
+Widget editBadge(BuildContext context) {
+  final colors = Theme.of(context).colorScheme;
+  return Container(
+    padding: const EdgeInsets.all(8),
+    decoration: BoxDecoration(
+      color: colors.primary.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: colors.primary.withValues(alpha: 0.22)),
+    ),
+    child: Icon(Icons.edit_outlined, color: colors.primary, size: 17),
+  );
+}
+
 Widget proBadge(BuildContext context) {
   if (isAppActive) return const SizedBox.shrink();
   return Container(
@@ -330,7 +343,6 @@ class SetupPage extends StatefulWidget {
 }
 
 class _SetupPageState extends State<SetupPage> {
-  bool passwordOK = false;
   bool networkOK = false;
   bool notificationsOK = false;
   bool notificationsSkipped = false;
@@ -344,68 +356,49 @@ class _SetupPageState extends State<SetupPage> {
 
   Future<void> _check() async {
     final s = widget.s;
-    final p = await s.hasPassword;
     final perms = await s.permissions();
     if (mounted) {
       setState(() {
-        passwordOK = p;
         sdkInt = s.sdkInt;
         networkOK = perms['network'] ?? false;
         notificationsOK = perms['notifications'] ?? false;
       });
+      await _maybeAutoFinish();
     }
   }
 
   bool get needsLocalNetworkPermission => sdkInt >= 37;
 
+  Future<void> _maybeAutoFinish() async {
+    final s = widget.s;
+    if (!s.setupComplete && (!needsLocalNetworkPermission || networkOK) && s.uploadFolder != null) {
+      await s.finishSetup();
+    }
+  }
+
   Future<void> _grant(String type) async {
     final s = widget.s;
     final rationale = type == 'network'
-        ? 'FTP clients require access to your local network.'
-        : 'Notifications display an ongoing server status and a Stop Server action. You can skip this if you prefer.';
+        ? 'Allow devices on your Wi-Fi or hotspot to connect to this phone.'
+        : 'Notifications show when the server is active with a quick Stop button. You can skip this if you prefer.';
     if (!await confirm(context, rationale, s)) return;
     final ok = await s.requestPermission(type);
     if (!ok && mounted) notice(context, 'Permission was not granted');
     await _check();
   }
 
-  Future<void> _finish() async {
-    final s = widget.s;
-    await s.refresh();
-    await _check();
-    if (s.port < 1024 || s.port > 65535) {
-      if (mounted) notice(context, 'Select a valid port');
-      return;
-    }
-    if (s.isPro && !s.anonymous && !passwordOK) {
-      if (mounted) notice(context, 'Set a password');
-      return;
-    }
-    if (needsLocalNetworkPermission && !networkOK) {
-      if (mounted) notice(context, 'Local network permission required');
-      return;
-    }
-    if (s.uploadFolder == null) {
-      if (mounted) notice(context, 'Choose an Upload folder');
-      return;
-    }
-    await s.finishSetup();
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = widget.s;
     final colors = Theme.of(context).colorScheme;
-    final totalSteps = needsLocalNetworkPermission ? 3 : 2;
-    final doneSteps = (needsLocalNetworkPermission ? (networkOK ? 1 : 0) : 0) +
-        ((notificationsOK || notificationsSkipped) ? 1 : 0) +
-        (s.uploadFolder != null ? 1 : 0);
+    final totalSteps = needsLocalNetworkPermission ? 2 : 1;
+    final doneSteps = (needsLocalNetworkPermission ? (networkOK ? 1 : 0) : 0) + (s.uploadFolder != null ? 1 : 0);
 
     return Scaffold(
       appBar: AppBar(title: Text(tr(s, 'setup'), style: const TextStyle(fontWeight: FontWeight.w800))),
       body: pageList([
         Container(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: [colors.primaryContainer.withValues(alpha: 0.75), colors.secondaryContainer.withValues(alpha: 0.55)],
@@ -418,41 +411,28 @@ class _SetupPageState extends State<SetupPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  iconBadge(context, Icons.rocket_launch_rounded),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          tr(s, 'setup'),
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-                        ),
-                        Text(
-                          '$doneSteps / $totalSteps ${tr(s, 'required').toLowerCase()}',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              Text(
+                tr(s, 'setup'),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 2),
+              Text(
+                '$doneSteps / $totalSteps ${tr(s, 'required').toLowerCase()}',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 12),
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: LinearProgressIndicator(value: totalSteps == 0 ? 1 : doneSteps / totalSteps, minHeight: 8),
+                child: LinearProgressIndicator(value: totalSteps == 0 ? 1 : doneSteps / totalSteps, minHeight: 7),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
         section(context, tr(s, 'permissions'), [
-          if (needsLocalNetworkPermission) ...[
+          if (needsLocalNetworkPermission)
             ListTile(
-              leading: iconBadge(
-                context,
+              leading: Icon(
                 networkOK ? Icons.check_circle_rounded : Icons.wifi_tethering_rounded,
                 color: networkOK ? AppTheme.successColor : colors.primary,
               ),
@@ -462,14 +442,11 @@ class _SetupPageState extends State<SetupPage> {
                   ? const Icon(Icons.check_rounded, color: AppTheme.successColor)
                   : FilledButton.tonal(onPressed: () => _grant('network'), child: Text(tr(s, 'grant'))),
             ),
-            const Divider(indent: 66, endIndent: 12),
-          ],
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ListTile(
-                leading: iconBadge(
-                  context,
+                leading: Icon(
                   notificationsOK
                       ? Icons.check_circle_rounded
                       : notificationsSkipped
@@ -511,11 +488,10 @@ class _SetupPageState extends State<SetupPage> {
                 ),
             ],
           ),
-        ], icon: Icons.verified_user_outlined),
+        ], showHeaderIcon: false),
         section(context, tr(s, 'storage'), [
           ListTile(
-            leading: iconBadge(
-              context,
+            leading: Icon(
               s.uploadFolder != null ? Icons.check_circle_rounded : Icons.drive_folder_upload_rounded,
               color: s.uploadFolder != null ? AppTheme.successColor : colors.primary,
             ),
@@ -527,7 +503,10 @@ class _SetupPageState extends State<SetupPage> {
             trailing: FilledButton.tonal(
               onPressed: () async {
                 await s.chooseUploadFolder();
-                if (mounted) setState(() {});
+                if (mounted) {
+                  setState(() {});
+                  await _maybeAutoFinish();
+                }
               },
               child: Text(tr(s, 'choose')),
             ),
@@ -536,9 +515,8 @@ class _SetupPageState extends State<SetupPage> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
             child: Text(tr(s, 'uploadFolderHelp'), style: Theme.of(context).textTheme.bodySmall),
           ),
-          const Divider(),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: Text(
               '${tr(s, 'share')} (${tr(s, 'optional')})',
               style: Theme.of(context).textTheme.labelLarge,
@@ -546,7 +524,6 @@ class _SetupPageState extends State<SetupPage> {
           ),
           ...s.shares.map(
             (e) => ListTile(
-              leading: iconBadge(context, e.tree ? Icons.folder_outlined : Icons.insert_drive_file_outlined),
               title: Text(e.name),
               trailing: IconButton(
                 icon: const Icon(Icons.close_rounded),
@@ -564,7 +541,7 @@ class _SetupPageState extends State<SetupPage> {
               runSpacing: 8,
               children: [
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.create_new_folder_outlined),
+                  icon: const Icon(Icons.create_new_folder_outlined, size: 18),
                   label: Text(tr(s, 'addFolder')),
                   onPressed: () async {
                     await s.addShares(true);
@@ -572,7 +549,7 @@ class _SetupPageState extends State<SetupPage> {
                   },
                 ),
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.note_add_outlined),
+                  icon: const Icon(Icons.note_add_outlined, size: 18),
                   label: Text(tr(s, 'addFiles')),
                   onPressed: () async {
                     await s.addShares(false);
@@ -582,86 +559,14 @@ class _SetupPageState extends State<SetupPage> {
               ],
             ),
           ),
-        ], icon: Icons.folder_copy_outlined),
-        section(context, tr(s, 'serverConfig'), [
-          ListTile(
-            leading: iconBadge(context, Icons.numbers_rounded),
-            title: Text(tr(s, 'port'), style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text('${s.port}'),
-            trailing: const Icon(Icons.edit_outlined),
-            onTap: () async {
-              final v = await askText(context, s, tr(s, 'port'), initial: '${s.port}', number: true);
-              final n = int.tryParse(v ?? '');
-              if (n != null && n >= 1024 && n <= 65535) await s.saveInt('port', n);
-            },
-          ),
-          const Divider(indent: 66, endIndent: 12),
-          ListTile(
-            leading: iconBadge(context, Icons.person_outline_rounded),
-            title: Row(
-              children: [
-                Expanded(child: Text(tr(s, 'user'), style: const TextStyle(fontWeight: FontWeight.w600))),
-                proBadge(context),
-              ],
-            ),
-            subtitle: Text(s.username),
-            trailing: s.isPro ? const Icon(Icons.edit_outlined) : const Icon(Icons.lock_outline, size: 18),
-            onTap: () async {
-              if (!s.isPro) {
-                showProRequired(context, s);
-                return;
-              }
-              final v = await askText(context, s, tr(s, 'user'), initial: s.username);
-              if (v != null && v.isNotEmpty) await s.saveString('username', v);
-            },
-          ),
-          const Divider(indent: 66, endIndent: 12),
-          ListTile(
-            leading: iconBadge(context, Icons.password_rounded),
-            title: Row(
-              children: [
-                Expanded(child: Text(tr(s, 'password'), style: const TextStyle(fontWeight: FontWeight.w600))),
-                proBadge(context),
-              ],
-            ),
-            subtitle: Text(
-              s.isPro ? (passwordOK ? '••••••••' : tr(s, 'required')) : AppState.defaultPassword,
-            ),
-            trailing: s.isPro ? const Icon(Icons.edit_outlined) : const Icon(Icons.lock_outline, size: 18),
-            onTap: () async {
-              if (!s.isPro) {
-                showProRequired(context, s);
-                return;
-              }
-              final v = await askText(context, s, tr(s, 'password'), secret: true);
-              if (v != null && v.isNotEmpty) {
-                await s.setPassword(v);
-                await _check();
-              }
-            },
-          ),
-          const Divider(indent: 66, endIndent: 12),
-          SwitchListTile(
-            secondary: iconBadge(context, Icons.no_accounts_outlined),
-            title: Text(tr(s, 'anonymous'), style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(tr(s, 'readOnly')),
-            value: s.anonymous,
-            onChanged: (v) => s.saveBool('anonymous', v),
-          ),
-        ], icon: Icons.dns_outlined),
+        ], showHeaderIcon: false),
         section(context, tr(s, 'network'), [
           ListTile(
-            leading: iconBadge(context, Icons.wifi_rounded),
-            title: Text(s.ip, style: const TextStyle(fontWeight: FontWeight.w600)),
+            title: Text(s.effectiveIp, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text(tr(s, 'connectWifi')),
             trailing: IconButton(onPressed: s.refresh, icon: const Icon(Icons.refresh_rounded)),
           ),
-        ], icon: Icons.wifi_rounded),
-        FilledButton.icon(
-          icon: const Icon(Icons.check_rounded),
-          label: Text(tr(s, 'continue')),
-          onPressed: _finish,
-        ),
+        ], showHeaderIcon: false),
       ]),
     );
   }
@@ -704,20 +609,12 @@ class _DashboardPageState extends State<DashboardPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.warning_amber_rounded, color: colors.onErrorContainer, size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        tr(s, 'accessRevoked'),
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: colors.onErrorContainer,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
+                Text(
+                  tr(s, 'accessRevoked'),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: colors.onErrorContainer,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(s.revokedNames.join(', '), style: TextStyle(color: colors.onErrorContainer, fontSize: 12)),
@@ -760,19 +657,6 @@ class _DashboardPageState extends State<DashboardPage> {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    s.running ? Icons.wifi_tethering_rounded : Icons.portable_wifi_off_rounded,
-                    color: statusColor,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -780,17 +664,18 @@ class _DashboardPageState extends State<DashboardPage> {
                       Row(
                         children: [
                           Container(
-                            width: 8,
-                            height: 8,
+                            width: 9,
+                            height: 9,
                             decoration: BoxDecoration(shape: BoxShape.circle, color: statusColor),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 7),
                           Text(
                             status,
                             style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                           ),
                         ],
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         s.running
                             ? (s.ftpsStatus ? tr(s, 'encrypted') : tr(s, 'plaintext'))
@@ -825,52 +710,52 @@ class _DashboardPageState extends State<DashboardPage> {
                 border: Border.all(color: colors.outlineVariant),
               ),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (s.availableIps.isNotEmpty) ...[
-                    Row(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.lan_outlined, size: 15, color: colors.onSurfaceVariant),
-                        const SizedBox(width: 6),
                         Text(
                           tr(s, 'networkInterface'),
                           style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
                         ),
                         const SizedBox(width: 10),
-                        Expanded(
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              isExpanded: true,
-                              isDense: true,
-                              alignment: AlignmentDirectional.centerEnd,
-                              value: s.effectiveIp,
-                              items: s.availableIps
-                                  .map(
-                                    (item) => DropdownMenuItem<String>(
-                                      value: item['ip'],
-                                      child: Text(
-                                        '${item['label']} · ${item['ip']}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                          fontWeight: FontWeight.w600,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<String>(
+                                  isExpanded: true,
+                                  isDense: true,
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  value: s.effectiveIp,
+                                  items: s.availableIps
+                                      .map(
+                                        (item) => DropdownMenuItem<String>(
+                                          value: item['ip'],
+                                          child: Text(
+                                            '${item['label']} · ${item['ip']}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
                                         ),
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (v) {
-                                if (v != null) s.selectIp(v);
-                              },
+                                      )
+                                      .toList(),
+                                  onChanged: (v) {
+                                    if (v != null) s.selectIp(v);
+                                  },
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ],
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Divider(height: 1),
-                    ),
+                    const SizedBox(height: 8),
                   ],
                   Text(
                     tr(s, 'address'),
@@ -947,20 +832,12 @@ class _DashboardPageState extends State<DashboardPage> {
                   border: Border.all(color: colors.outlineVariant),
                 ),
                 child: s.anonymous
-                    ? Row(
-                        children: [
-                          Icon(Icons.no_accounts_outlined, size: 16, color: colors.onSurfaceVariant),
-                          const SizedBox(width: 8),
-                          Text(
-                            tr(s, 'readOnly'),
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-                          ),
-                        ],
+                    ? Text(
+                        tr(s, 'readOnly'),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                       )
                     : Row(
                         children: [
-                          Icon(Icons.key_rounded, size: 16, color: colors.primary),
-                          const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1005,19 +882,11 @@ class _DashboardPageState extends State<DashboardPage> {
             const SizedBox(height: 10),
             Row(
               children: [
-                Icon(
-                  s.ftps ? Icons.enhanced_encryption_rounded : Icons.lock_open_rounded,
-                  size: 14,
-                  color: s.ftps ? AppTheme.successColor : colors.onSurfaceVariant,
-                ),
-                const SizedBox(width: 5),
                 Text(
                   s.ftps ? tr(s, 'encrypted') : tr(s, 'plaintext'),
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
                 ),
                 const Spacer(),
-                Icon(Icons.group_outlined, size: 14, color: colors.onSurfaceVariant),
-                const SizedBox(width: 4),
                 Text(
                   '${tr(s, 'maxClients')}: ${s.maxClients}',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
@@ -1041,10 +910,15 @@ class _DashboardPageState extends State<DashboardPage> {
                           if (s.running) {
                             await s.stop();
                           } else {
+                            await s.refresh();
+                            if (s.availableIps.isEmpty) {
+                              if (context.mounted) notice(context, tr(s, 'wifiRequired'));
+                              return;
+                            }
                             if (!s.ftps &&
                                 await confirm(
                                   context,
-                                  'Standard FTP is unencrypted. Only use it on a trusted local network.',
+                                  'Standard FTP is not encrypted. Only use it on a trusted Wi-Fi or hotspot network.',
                                   s,
                                 )) {
                               await s.start();
@@ -1067,15 +941,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   color: colors.errorContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Row(
-                  children: [
-                    Icon(Icons.error_outline_rounded, color: colors.onErrorContainer, size: 16),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(s.lastError, style: TextStyle(color: colors.onErrorContainer, fontSize: 12)),
-                    ),
-                  ],
-                ),
+                child: Text(s.lastError, style: TextStyle(color: colors.onErrorContainer, fontSize: 12)),
               ),
             ],
           ],
@@ -1084,29 +950,25 @@ class _DashboardPageState extends State<DashboardPage> {
       const SizedBox(height: 10),
       Row(
         children: [
-          Expanded(child: _statCard(context, Icons.devices_rounded, tr(s, 'connected'), '${s.clientsCount}', colors.primary)),
+          Expanded(child: _statCard(context, tr(s, 'connected'), '${s.clientsCount}')),
           const SizedBox(width: 8),
-          Expanded(child: _statCard(context, Icons.swap_vert_rounded, tr(s, 'transfers'), '${s.liveTransfers.length}', colors.secondary)),
+          Expanded(child: _statCard(context, tr(s, 'transfers'), '${s.liveTransfers.length}')),
         ],
       ),
       const SizedBox(height: 8),
       Card(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             children: [
-              Expanded(
-                child: _statTile(context, Icons.upload_rounded, tr(s, 'uploaded'), sizeText(s.totalUploaded), AppTheme.successColor),
-              ),
+              Expanded(child: _statTile(context, tr(s, 'uploaded'), sizeText(s.totalUploaded), AppTheme.successColor)),
               Container(
                 width: 1,
-                height: 32,
+                height: 28,
                 margin: const EdgeInsets.symmetric(horizontal: 10),
                 color: colors.outlineVariant,
               ),
-              Expanded(
-                child: _statTile(context, Icons.download_rounded, tr(s, 'downloaded'), sizeText(s.totalDownloaded), const Color(0xFF8B5CF6)),
-              ),
+              Expanded(child: _statTile(context, tr(s, 'downloaded'), sizeText(s.totalDownloaded), colors.primary)),
             ],
           ),
         ),
@@ -1117,8 +979,6 @@ class _DashboardPageState extends State<DashboardPage> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             children: [
-              Icon(Icons.speed_rounded, color: colors.secondary, size: 18),
-              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   '${sizeText(s.uploadRate)}/s ↑  ·  ${sizeText(s.downloadRate)}/s ↓',
@@ -1158,12 +1018,6 @@ class _DashboardPageState extends State<DashboardPage> {
                 children: [
                   Row(
                     children: [
-                      Icon(
-                        e['direction'] == 'upload' ? Icons.upload_rounded : Icons.download_rounded,
-                        color: e['direction'] == 'upload' ? AppTheme.successColor : colors.primary,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           (e['filename'] ?? '').toString(),
@@ -1200,76 +1054,46 @@ class _DashboardPageState extends State<DashboardPage> {
     ]);
   }
 
-  Widget _statTile(BuildContext c, IconData icon, String title, String value, Color accent) {
+  Widget _statTile(BuildContext c, String title, String value, Color accent) {
     final colors = Theme.of(c).colorScheme;
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.all(7),
-          decoration: BoxDecoration(
-            color: accent.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(icon, color: accent, size: 18),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: accent),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(c).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
-              ),
-            ],
-          ),
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(c).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
         ),
       ],
     );
   }
 
-  Widget _statCard(BuildContext c, IconData icon, String title, String value, Color accent) {
+  Widget _statCard(BuildContext c, String title, String value) {
     final colors = Theme.of(c).colorScheme;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: accent, size: 18),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(c).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
-                  ),
-                ],
-              ),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(c).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
             ),
           ],
         ),
@@ -1278,10 +1102,18 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 }
 
-class ServerPage extends StatelessWidget {
+class ServerPage extends StatefulWidget {
   final AppState s;
 
   const ServerPage(this.s, {super.key});
+
+  @override
+  State<ServerPage> createState() => _ServerPageState();
+}
+
+class _ServerPageState extends State<ServerPage> {
+  bool selectingShares = false;
+  final Set<String> selectedShareUris = {};
 
   Future<void> _editNumber(
     BuildContext c,
@@ -1291,6 +1123,7 @@ class ServerPage extends StatelessWidget {
     int min = 1024,
     int max = 65535,
   }) async {
+    final s = widget.s;
     final text = await askText(c, s, title, initial: '$current', number: true);
     if (text == null) return;
     final n = int.tryParse(text);
@@ -1303,6 +1136,7 @@ class ServerPage extends StatelessWidget {
   }
 
   Future<void> _editNonNegative(BuildContext c, String title, String key, int current) async {
+    final s = widget.s;
     final raw = await askText(c, s, title, initial: '$current', number: true);
     if (raw == null) return;
     final v = int.tryParse(raw);
@@ -1315,60 +1149,47 @@ class ServerPage extends StatelessWidget {
   }
 
   Future<void> _editString(BuildContext c, String title, String key, String current) async {
+    final s = widget.s;
     final v = await askText(c, s, title, initial: current);
-    if (v != null) {
-      try {
-        if (key == 'allowCidrs' || key == 'blockCidrs') {
-          await FtpNative.call<bool>('validateCidrs', {'rules': v});
-        }
-        if (v.isEmpty && key != 'allowCidrs' && key != 'blockCidrs') return;
-        await s.saveString(key, v);
-        if (s.running && c.mounted) notice(c, tr(s, 'restart'));
-      } catch (e) {
-        if (c.mounted) notice(c, e.toString());
-      }
+    if (v != null && v.isNotEmpty) {
+      await s.saveString(key, v);
+      if (s.running && c.mounted) notice(c, tr(s, 'restart'));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = widget.s;
+    const brightGreen = Color(0xFF22C55E);
     return pageList([
       section(context, tr(s, 'networkAndPorts'), [
         ListTile(
-          leading: iconBadge(context, Icons.numbers_rounded),
           title: Text(tr(s, 'port'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('${s.port}'),
-          trailing: const Icon(Icons.edit_outlined),
+          trailing: editBadge(context),
           onTap: () => _editNumber(context, tr(s, 'port'), 'port', s.port),
         ),
-        const Divider(indent: 66, endIndent: 12),
         ListTile(
-          leading: iconBadge(context, Icons.swap_horiz_rounded),
           title: Text('${tr(s, 'passive')} · from', style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('${s.passiveFrom}'),
-          trailing: const Icon(Icons.edit_outlined),
+          trailing: editBadge(context),
           onTap: () => _editNumber(context, 'Passive range start', 'passiveFrom', s.passiveFrom),
         ),
-        const Divider(indent: 66, endIndent: 12),
         ListTile(
-          leading: iconBadge(context, Icons.swap_horiz_rounded),
           title: Text('${tr(s, 'passive')} · to', style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('${s.passiveTo}'),
-          trailing: const Icon(Icons.edit_outlined),
+          trailing: editBadge(context),
           onTap: () => _editNumber(context, 'Passive range end', 'passiveTo', s.passiveTo),
         ),
-        const Divider(indent: 66, endIndent: 12),
         ListTile(
-          leading: iconBadge(context, Icons.group_outlined),
           title: Text(tr(s, 'maxClients'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('${s.maxClients}'),
-          trailing: const Icon(Icons.edit_outlined),
+          trailing: editBadge(context),
           onTap: () => _editNumber(context, tr(s, 'maxClients'), 'maxClients', s.maxClients, min: 1, max: 20),
         ),
-      ], icon: Icons.router_outlined),
+      ], showHeaderIcon: false),
       section(context, tr(s, 'authentication'), [
         ListTile(
-          leading: iconBadge(context, Icons.account_circle_outlined),
           title: Row(
             children: [
               Expanded(child: Text(tr(s, 'user'), style: const TextStyle(fontWeight: FontWeight.w600))),
@@ -1376,7 +1197,7 @@ class ServerPage extends StatelessWidget {
             ],
           ),
           subtitle: Text(s.username),
-          trailing: s.isPro ? const Icon(Icons.edit_outlined) : const Icon(Icons.lock_outline, size: 18),
+          trailing: s.isPro ? editBadge(context) : const Icon(Icons.lock_outline, size: 18),
           onTap: () {
             if (!s.isPro) {
               showProRequired(context, s);
@@ -1385,9 +1206,7 @@ class ServerPage extends StatelessWidget {
             _editString(context, tr(s, 'user'), 'username', s.username);
           },
         ),
-        const Divider(indent: 66, endIndent: 12),
         ListTile(
-          leading: iconBadge(context, Icons.key_rounded),
           title: Row(
             children: [
               Expanded(child: Text(tr(s, 'password'), style: const TextStyle(fontWeight: FontWeight.w600))),
@@ -1395,7 +1214,7 @@ class ServerPage extends StatelessWidget {
             ],
           ),
           subtitle: Text(s.isPro ? '••••••••' : AppState.defaultPassword),
-          trailing: s.isPro ? const Icon(Icons.edit_outlined) : const Icon(Icons.lock_outline, size: 18),
+          trailing: s.isPro ? editBadge(context) : const Icon(Icons.lock_outline, size: 18),
           onTap: () async {
             if (!s.isPro) {
               showProRequired(context, s);
@@ -1408,9 +1227,7 @@ class ServerPage extends StatelessWidget {
             }
           },
         ),
-        const Divider(indent: 66, endIndent: 12),
         SwitchListTile(
-          secondary: iconBadge(context, Icons.no_accounts_outlined),
           title: Text(tr(s, 'anonymous'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(tr(s, 'readOnly')),
           value: s.anonymous,
@@ -1419,57 +1236,93 @@ class ServerPage extends StatelessWidget {
             if (context.mounted && s.running) notice(context, tr(s, 'restart'));
           },
         ),
-        const Divider(indent: 66, endIndent: 12),
-        SwitchListTile(
-          secondary: iconBadge(context, Icons.enhanced_encryption_rounded, color: AppTheme.successColor),
-          title: Text(tr(s, 'ftps'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(tr(s, 'encrypted')),
-          value: s.ftps,
-          onChanged: (v) async {
-            await s.saveBool('ftps', v);
-            if (context.mounted && s.running) notice(context, tr(s, 'restart'));
-          },
-        ),
-        if (s.ftps) ...[
-          const Divider(indent: 66, endIndent: 12),
+        if (s.anonymous)
           ListTile(
-            leading: iconBadge(context, Icons.security_rounded, color: AppTheme.successColor),
-            title: Text(tr(s, 'cert'), style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(
-              s.certificateUri.isNotEmpty
-                  ? 'Custom certificate selected'
-                  : 'Using built-in default certificate (tap to import custom)',
-            ),
-            trailing: s.certificateUri.isNotEmpty
-                ? IconButton(
-                    tooltip: 'Use default certificate',
-                    icon: const Icon(Icons.restore_rounded),
-                    onPressed: () async {
-                      await s.clearCertificate();
-                      if (context.mounted && s.running) notice(context, tr(s, 'restart'));
-                    },
-                  )
-                : const Icon(Icons.upload_file_rounded),
-            onTap: () async {
-              await s.pickCertificate();
+            title: Text(tr(s, 'changeGuestPermissions'), style: const TextStyle(fontWeight: FontWeight.w600)),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () {
+              if (s.running) {
+                notice(context, tr(s, 'stopServerFirst'));
+                return;
+              }
+              Navigator.push(context, MaterialPageRoute(builder: (_) => AnonymousPermissionsPage(s)));
             },
           ),
-          if (s.certificateUri.isNotEmpty) ...[
-            const Divider(indent: 66, endIndent: 12),
-            ListTile(
-              leading: iconBadge(context, Icons.password_rounded),
-              title: Text(tr(s, 'certPassword'), style: const TextStyle(fontWeight: FontWeight.w600)),
-              trailing: const Icon(Icons.edit_outlined),
-              onTap: () async {
-                final p = await askText(context, s, tr(s, 'certPassword'), secret: true);
-                if (p != null) await s.setCertPassword(p);
-              },
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: Material(
+            color: brightGreen.withValues(alpha: 0.12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: brightGreen.withValues(alpha: 0.45)),
             ),
-          ],
-        ],
-        const Divider(indent: 66, endIndent: 12),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+            children: [
+              SwitchListTile(
+                activeThumbColor: brightGreen,
+                activeTrackColor: brightGreen.withValues(alpha: 0.45),
+                title: Text(
+                  tr(s, 'ftps'),
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: brightGreen),
+                ),
+                subtitle: Text(tr(s, 'encrypted')),
+                value: s.ftps,
+                onChanged: (v) async {
+                  await s.saveBool('ftps', v);
+                  if (context.mounted && s.running) notice(context, tr(s, 'restart'));
+                },
+              ),
+              if (s.ftps) ...[
+                ListTile(
+                  title: Text(
+                    tr(s, 'cert'),
+                    style: const TextStyle(fontWeight: FontWeight.w600, color: brightGreen),
+                  ),
+                  subtitle: Text(
+                    s.certificateUri.isNotEmpty
+                        ? 'Custom certificate selected'
+                        : 'Using built-in certificate (tap to choose your own)',
+                  ),
+                  trailing: s.certificateUri.isNotEmpty
+                      ? IconButton(
+                          tooltip: 'Use built-in certificate',
+                          icon: const Icon(Icons.restore_rounded, color: brightGreen),
+                          onPressed: () async {
+                            await s.clearCertificate();
+                            if (context.mounted && s.running) notice(context, tr(s, 'restart'));
+                          },
+                        )
+                      : Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: brightGreen.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.upload_file_rounded, color: brightGreen, size: 17),
+                        ),
+                  onTap: () async {
+                    await s.pickCertificate();
+                  },
+                ),
+                if (s.certificateUri.isNotEmpty)
+                  ListTile(
+                    title: Text(
+                      tr(s, 'certPassword'),
+                      style: const TextStyle(fontWeight: FontWeight.w600, color: brightGreen),
+                    ),
+                    trailing: editBadge(context),
+                    onTap: () async {
+                      final p = await askText(context, s, tr(s, 'certPassword'), secret: true);
+                      if (p != null) await s.setCertPassword(p);
+                    },
+                  ),
+              ],
+            ],
+          ),
+          ),
+        ),
         ListTile(
-          leading: iconBadge(context, Icons.people_outline_rounded),
           title: Row(
             children: [
               Expanded(child: Text(tr(s, 'extraUsers'), style: const TextStyle(fontWeight: FontWeight.w600))),
@@ -1486,13 +1339,12 @@ class ServerPage extends StatelessWidget {
             Navigator.push(context, MaterialPageRoute(builder: (_) => ExtraUsersPage(s)));
           },
         ),
-      ], icon: Icons.shield_outlined),
+      ], showHeaderIcon: false),
       section(context, tr(s, 'uploadFolder'), [
         ListTile(
-          leading: iconBadge(context, Icons.drive_folder_upload_rounded),
           title: Text(tr(s, 'uploadFolder'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(s.uploadFolder == null ? tr(s, 'notSet') : s.uploadFolder!.name),
-          trailing: const Icon(Icons.chevron_right_rounded),
+          trailing: editBadge(context),
           onTap: () async {
             try {
               await s.chooseUploadFolder();
@@ -1502,83 +1354,185 @@ class ServerPage extends StatelessWidget {
           },
         ),
         if (s.uploadFolder != null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () async {
-                if (await confirm(context, 'Remove the selected upload destination?', s)) await s.clearUploadFolder();
-              },
-              icon: const Icon(Icons.remove_circle_outline),
-              label: Text(tr(s, 'removeUploadFolder')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    try {
+                      await s.openUploadFolder();
+                    } catch (e) {
+                      if (context.mounted) notice(context, 'File manager not available on this device');
+                    }
+                  },
+                  icon: const Icon(Icons.folder_open_rounded, size: 18),
+                  label: Text(tr(s, 'showInExplorer')),
+                ),
+                TextButton.icon(
+                  onPressed: () async {
+                    if (await confirm(context, 'Remove the selected upload folder?', s)) await s.clearUploadFolder();
+                  },
+                  icon: const Icon(Icons.remove_circle_outline, size: 18),
+                  label: Text(tr(s, 'removeUploadFolder')),
+                ),
+              ],
             ),
           ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           child: Text(tr(s, 'uploadFolderHelp'), style: Theme.of(context).textTheme.bodySmall),
         ),
-      ], icon: Icons.drive_folder_upload_rounded),
-      section(context, tr(s, 'share'), [
-        if (s.shares.isEmpty)
-          ListTile(
-            leading: iconBadge(context, Icons.folder_off_outlined),
-            title: Text(tr(s, 'noShares')),
-          ),
-        ...s.shares.map(
-          (e) => ListTile(
-            leading: iconBadge(context, e.tree ? Icons.folder_rounded : Icons.insert_drive_file_rounded),
-            title: Text(e.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(e.tree ? 'Folder' : 'File'),
-            trailing: IconButton(
-              tooltip: 'Remove',
-              icon: const Icon(Icons.remove_circle_outline),
-              onPressed: () async {
-                if (await confirm(context, 'Remove ${e.name} from FTP sharing?', s)) await s.removeShare(e.uri);
-              },
+      ], showHeaderIcon: false),
+      section(
+        context,
+        tr(s, 'share'),
+        [
+          if (s.shares.isEmpty)
+            ListTile(
+              title: Text(tr(s, 'noShares')),
             ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () async {
-                  await s.addShares(true);
+          ...s.shares.map(
+            (e) {
+              final checked = selectedShareUris.contains(e.uri);
+              return ListTile(
+                leading: selectingShares
+                    ? Checkbox(
+                        value: checked,
+                        onChanged: (v) {
+                          setState(() {
+                            if (v == true) {
+                              selectedShareUris.add(e.uri);
+                            } else {
+                              selectedShareUris.remove(e.uri);
+                            }
+                          });
+                        },
+                      )
+                    : null,
+                title: Text(e.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(e.tree ? 'Folder' : 'File'),
+                onLongPress: () {
+                  setState(() {
+                    selectingShares = true;
+                    selectedShareUris.add(e.uri);
+                  });
                 },
-                icon: const Icon(Icons.create_new_folder_outlined),
-                label: Text(tr(s, 'addFolder')),
-              ),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  await s.addShares(false);
-                },
-                icon: const Icon(Icons.note_add_outlined),
-                label: Text(tr(s, 'addFiles')),
-              ),
-            ],
+                onTap: selectingShares
+                    ? () {
+                        setState(() {
+                          if (checked) {
+                            selectedShareUris.remove(e.uri);
+                          } else {
+                            selectedShareUris.add(e.uri);
+                          }
+                        });
+                      }
+                    : null,
+                trailing: selectingShares
+                    ? null
+                    : IconButton(
+                        tooltip: 'Remove',
+                        icon: const Icon(Icons.remove_circle_outline),
+                        onPressed: () async {
+                          if (await confirm(context, 'Remove ${e.name} from sharing?', s)) await s.removeShare(e.uri);
+                        },
+                      ),
+              );
+            },
           ),
-        ),
-      ], icon: Icons.folder_shared_outlined),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+            child: selectingShares
+                ? Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: AppTheme.errorColor),
+                        onPressed: selectedShareUris.isEmpty
+                            ? null
+                            : () async {
+                                if (await confirm(
+                                  context,
+                                  'Remove ${selectedShareUris.length} selected items from sharing?',
+                                  s,
+                                )) {
+                                  await s.removeShares(Set<String>.from(selectedShareUris));
+                                  setState(() {
+                                    selectedShareUris.clear();
+                                    selectingShares = false;
+                                  });
+                                }
+                              },
+                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                        label: Text('${tr(s, 'removeSelected')} (${selectedShareUris.length})'),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          setState(() {
+                            if (selectedShareUris.length == s.shares.length) {
+                              selectedShareUris.clear();
+                            } else {
+                              selectedShareUris.addAll(s.shares.map((e) => e.uri));
+                            }
+                          });
+                        },
+                        child: Text(selectedShareUris.length == s.shares.length ? 'Deselect all' : 'Select all'),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          setState(() {
+                            selectingShares = false;
+                            selectedShareUris.clear();
+                          });
+                        },
+                        child: Text(tr(s, 'cancel')),
+                      ),
+                    ],
+                  )
+                : Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          await s.addShares(true);
+                        },
+                        icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                        label: Text(tr(s, 'addFolder')),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          await s.addShares(false);
+                        },
+                        icon: const Icon(Icons.note_add_outlined, size: 18),
+                        label: Text(tr(s, 'addFiles')),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
+        showHeaderIcon: false,
+        trailing: s.shares.isNotEmpty
+            ? TextButton(
+                onPressed: () {
+                  setState(() {
+                    selectingShares = !selectingShares;
+                    if (!selectingShares) selectedShareUris.clear();
+                  });
+                },
+                child: Text(selectingShares ? tr(s, 'done') : tr(s, 'select')),
+              )
+            : null,
+      ),
       section(context, tr(s, 'permissions'), [
         ...AppState.permissionNames.map((name) {
           final isBasic = name == 'upload' || name == 'download';
           final locked = !isBasic && !s.isPro;
           return SwitchListTile(
-            secondary: iconBadge(
-              context,
-              name == 'upload'
-                  ? Icons.upload_rounded
-                  : name == 'download'
-                  ? Icons.download_rounded
-                  : Icons.admin_panel_settings_outlined,
-              color: name == 'upload'
-                  ? AppTheme.successColor
-                  : name == 'download'
-                  ? Theme.of(context).colorScheme.primary
-                  : null,
-            ),
             title: Row(
               children: [
                 Expanded(child: Text(tr(s, 'op_$name'), style: const TextStyle(fontWeight: FontWeight.w600))),
@@ -1599,14 +1553,13 @@ class ServerPage extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.all(12),
           child: Text(
-            'Anonymous accounts remain read-only. Java enforces every operation, including direct FTP commands.',
+            'All file permissions are strictly enforced by the server.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
-      ], icon: Icons.rule_folder_outlined),
+      ], showHeaderIcon: false),
       section(context, tr(s, 'advanced'), [
         ListTile(
-          leading: iconBadge(context, Icons.verified_outlined),
           title: Row(
             children: [
               Expanded(child: Text(tr(s, 'allowedCidrs'), style: const TextStyle(fontWeight: FontWeight.w600))),
@@ -1614,47 +1567,40 @@ class ServerPage extends StatelessWidget {
             ],
           ),
           subtitle: Text(s.allowCidrs.isEmpty ? tr(s, 'allLocalClients') : s.allowCidrs),
-          trailing: s.isPro ? const Icon(Icons.edit_outlined) : const Icon(Icons.lock_outline, size: 18),
+          trailing: Icon(s.isPro ? Icons.chevron_right_rounded : Icons.lock_outline, size: s.isPro ? 24 : 18),
           onTap: () {
             if (!s.isPro) {
               showProRequired(context, s);
               return;
             }
-            _editString(context, tr(s, 'allowedCidrs'), 'allowCidrs', s.allowCidrs);
+            Navigator.push(context, MaterialPageRoute(builder: (_) => IpRulesPage(s, isAllow: true)));
           },
         ),
-        const Divider(indent: 66, endIndent: 12),
         ListTile(
-          leading: iconBadge(context, Icons.block_rounded, color: AppTheme.errorColor),
           title: Text(tr(s, 'blockedCidrs'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(s.blockCidrs.isEmpty ? tr(s, 'none') : s.blockCidrs),
-          trailing: const Icon(Icons.edit_outlined),
-          onTap: () => _editString(context, tr(s, 'blockedCidrs'), 'blockCidrs', s.blockCidrs),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => IpRulesPage(s, isAllow: false))),
         ),
-        const Divider(indent: 66, endIndent: 12),
         ListTile(
-          leading: iconBadge(context, Icons.data_usage_rounded),
           title: Text(tr(s, 'uploadLimit'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('${s.maxUploadMb} MiB (0 = unlimited)'),
+          trailing: editBadge(context),
           onTap: () => _editNonNegative(context, tr(s, 'uploadLimit'), 'maxUploadMb', s.maxUploadMb),
         ),
-        const Divider(indent: 66, endIndent: 12),
         ListTile(
-          leading: iconBadge(context, Icons.upload_file_rounded),
           title: Text(tr(s, 'uploadSpeed'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('${s.uploadLimitKbps} KiB/s (0 = unlimited)'),
+          trailing: editBadge(context),
           onTap: () => _editNonNegative(context, tr(s, 'uploadSpeed'), 'uploadLimitKbps', s.uploadLimitKbps),
         ),
-        const Divider(indent: 66, endIndent: 12),
         ListTile(
-          leading: iconBadge(context, Icons.download_for_offline_outlined),
           title: Text(tr(s, 'downloadSpeed'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('${s.downloadLimitKbps} KiB/s (0 = unlimited)'),
+          trailing: editBadge(context),
           onTap: () => _editNonNegative(context, tr(s, 'downloadSpeed'), 'downloadLimitKbps', s.downloadLimitKbps),
         ),
-        const Divider(indent: 66, endIndent: 12),
         ListTile(
-          leading: iconBadge(context, Icons.file_copy_outlined),
           title: Row(
             children: [
               Expanded(child: Text(tr(s, 'overwrite'), style: const TextStyle(fontWeight: FontWeight.w600))),
@@ -1679,15 +1625,53 @@ class ServerPage extends StatelessWidget {
               : const Icon(Icons.lock_outline, size: 18),
           onTap: s.isPro ? null : () => showProRequired(context, s),
         ),
-        const Divider(indent: 66, endIndent: 12),
         ListTile(
-          leading: iconBadge(context, Icons.bookmarks_outlined),
           title: Text(tr(s, 'profiles'), style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProfilesPage(s))),
         ),
-      ], icon: Icons.security_rounded),
+      ], showHeaderIcon: false),
     ]);
+  }
+}
+
+class AnonymousPermissionsPage extends StatelessWidget {
+  final AppState s;
+
+  const AnonymousPermissionsPage(this.s, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: s,
+      builder: (context, _) => Scaffold(
+        appBar: AppBar(title: Text(tr(s, 'anonymousPermissions'))),
+        body: pageList([
+          section(context, tr(s, 'anonymousPermissions'), [
+            ...AppState.permissionNames.map((name) {
+              final isBasic = name == 'upload' || name == 'download';
+              final locked = !isBasic && !s.isPro;
+              return SwitchListTile(
+                title: Row(
+                  children: [
+                    Expanded(child: Text(tr(s, 'op_$name'), style: const TextStyle(fontWeight: FontWeight.w600))),
+                    if (!isBasic) proBadge(context),
+                  ],
+                ),
+                value: s.effectiveAnonymousOperationAllowed(name),
+                onChanged: (v) async {
+                  if (locked) {
+                    showProRequired(context, s);
+                    return;
+                  }
+                  await s.saveAnonymousOperation(name, v);
+                },
+              );
+            }),
+          ], showHeaderIcon: false),
+        ]),
+      ),
+    );
   }
 }
 
@@ -1761,6 +1745,8 @@ class _DevicesPageState extends State<DevicesPage> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Card(
               child: ExpansionTile(
+                shape: const Border(),
+                collapsedShape: const Border(),
                 leading: iconBadge(context, Icons.computer_rounded),
                 title: Text('${d.ip}:${d.port}', style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('${d.username} · ${moment(s, d.connectedAt)}'),
@@ -2120,8 +2106,12 @@ class _LogsPageState extends State<LogsPage> {
                           ],
                         ),
                         subtitle: Text(
-                          '${moment(s, (e['time'] as num?)?.toInt() ?? 0)}\n${e['ip'] ?? ''} ${e['message'] ?? ''}',
-                          maxLines: 3,
+                          [
+                            '${moment(s, (e['time'] as num?)?.toInt() ?? 0)}${(e['ip'] ?? '').toString().isNotEmpty ? ' · ${e['ip']}' : ''}${(e['username'] ?? '').toString().isNotEmpty ? ' · ${e['username']}' : ''}',
+                            if ((e['path'] ?? '').toString().isNotEmpty) 'File: ${e['path']}',
+                            if ((e['message'] ?? '').toString().isNotEmpty) e['message'].toString(),
+                          ].join('\n'),
+                          maxLines: 4,
                           overflow: TextOverflow.ellipsis,
                         ),
                         isThreeLine: true,
@@ -2181,7 +2171,6 @@ class SettingsPage extends StatelessWidget {
             },
           ),
         ),
-        const Divider(indent: 16, endIndent: 16),
         ListTile(
           title: Text(tr(s, 'language'), style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: DropdownButton<String>(
@@ -2197,7 +2186,6 @@ class SettingsPage extends StatelessWidget {
             },
           ),
         ),
-        const Divider(indent: 16, endIndent: 16),
         ListTile(
           title: Text(tr(s, 'date'), style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: DropdownButton<String>(
@@ -2212,7 +2200,6 @@ class SettingsPage extends StatelessWidget {
             },
           ),
         ),
-        const Divider(indent: 16, endIndent: 16),
         ListTile(
           title: Text(tr(s, 'clock'), style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: DropdownButton<String>(
@@ -2231,24 +2218,20 @@ class SettingsPage extends StatelessWidget {
         ListTile(
           title: Text(tr(s, s.hasPin ? 'changePin' : 'setPin'), style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PinEditPage(s, replace: s.hasPin))),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => PinPadPage(s, mode: s.hasPin ? PinMode.changePin : PinMode.setPin)),
+          ),
         ),
-        if (s.hasPin) ...[
-          const Divider(indent: 16, endIndent: 16),
+        if (s.hasPin)
           ListTile(
             title: Text(tr(s, 'deletePin'), style: const TextStyle(fontWeight: FontWeight.w600)),
-            onTap: () async {
-              if (await confirm(context, 'Remove the application PIN?', s)) {
-                final code = await askText(context, s, tr(s, 'pin'), secret: true, number: true);
-                if (code != null && await s.verifyPin(code)) {
-                  await s.deletePin();
-                } else if (context.mounted) {
-                  notice(context, tr(s, 'invalidPin'));
-                }
-              }
-            },
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => PinPadPage(s, mode: PinMode.deletePin)),
+            ),
           ),
-        ],
       ], showHeaderIcon: false),
       section(context, tr(s, 'general'), [
         Column(
@@ -2286,7 +2269,6 @@ class SettingsPage extends StatelessWidget {
               ),
           ],
         ),
-        const Divider(indent: 16, endIndent: 16),
         ListTile(
           title: Text(tr(s, 'retention'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('${s.retention} days'),
@@ -2301,8 +2283,7 @@ class SettingsPage extends StatelessWidget {
         ...['start', 'stop'].map(
           (operation) => Column(
             children: [
-              const Divider(indent: 16, endIndent: 16),
-              ListTile(
+                    ListTile(
                 title: Text(
                   operation == 'start' ? tr(s, 'scheduledStart') : tr(s, 'scheduledStop'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
@@ -2331,7 +2312,6 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
         ),
-        const Divider(indent: 16, endIndent: 16),
         SwitchListTile(
           title: Text(tr(s, 'autoStart'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(tr(s, 'autoStartHelp')),
@@ -2351,13 +2331,11 @@ class SettingsPage extends StatelessWidget {
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProPage(s))),
         ),
-        const Divider(indent: 16, endIndent: 16),
         ListTile(
           title: Text(tr(s, 'privacy'), style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PrivacyPage(s))),
         ),
-        const Divider(indent: 16, endIndent: 16),
         ListTile(
           title: Text(tr(s, 'about'), style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: const Icon(Icons.chevron_right_rounded),
@@ -2368,143 +2346,319 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-class PinEditPage extends StatefulWidget {
-  final AppState s;
-  final bool replace;
+enum PinMode { unlock, setPin, changePin, deletePin }
 
-  const PinEditPage(this.s, {this.replace = false, super.key});
+class PinPadPage extends StatefulWidget {
+  final AppState s;
+  final PinMode mode;
+
+  const PinPadPage(this.s, {required this.mode, super.key});
 
   @override
-  State<PinEditPage> createState() => _PinEditPageState();
+  State<PinPadPage> createState() => _PinPadPageState();
 }
 
-class _PinEditPageState extends State<PinEditPage> {
-  final old = TextEditingController(), pin = TextEditingController(), again = TextEditingController();
+class _PinPadPageState extends State<PinPadPage> {
+  String entered = '';
+  String firstPin = '';
+  int step = 0;
   bool busy = false;
+  bool error = false;
 
-  @override
-  void dispose() {
-    old.dispose();
-    pin.dispose();
-    again.dispose();
-    super.dispose();
+  int get targetLength =>
+      (widget.mode == PinMode.unlock || widget.mode == PinMode.deletePin || (widget.mode == PinMode.changePin && step == 0))
+          ? widget.s.pinLength
+          : 4;
+
+  String get heading {
+    final s = widget.s;
+    switch (widget.mode) {
+      case PinMode.unlock:
+        return tr(s, 'unlock');
+      case PinMode.deletePin:
+        return tr(s, 'deletePin');
+      case PinMode.setPin:
+        return step == 0 ? tr(s, 'setPin') : 'Confirm PIN';
+      case PinMode.changePin:
+        if (step == 0) return 'Current PIN';
+        if (step == 1) return tr(s, 'changePin');
+        return 'Confirm PIN';
+    }
   }
 
-  Future<void> apply() async {
-    final s = widget.s;
-    if (!RegExp(r'^\d{4,8}$').hasMatch(pin.text) || pin.text != again.text) {
-      notice(context, 'PINs must match and contain 4–8 digits');
-      return;
+  String get subheading {
+    switch (widget.mode) {
+      case PinMode.unlock:
+        return 'The server stays active while the app is locked.';
+      case PinMode.deletePin:
+        return 'Enter your current PIN to remove app lock.';
+      case PinMode.setPin:
+        return step == 0 ? 'Enter a 4-digit PIN.' : 'Re-enter your 4-digit PIN.';
+      case PinMode.changePin:
+        if (step == 0) return 'Enter your current PIN.';
+        if (step == 1) return 'Enter a new 4-digit PIN.';
+        return 'Re-enter your new 4-digit PIN.';
     }
+  }
+
+  Future<void> _tapDigit(String d) async {
+    if (busy || entered.length >= targetLength) return;
+    setState(() {
+      entered += d;
+      error = false;
+    });
+    if (entered.length == targetLength) {
+      await _autoAccept();
+    }
+  }
+
+  void _backspace() {
+    if (busy || entered.isEmpty) return;
+    setState(() {
+      entered = entered.substring(0, entered.length - 1);
+      error = false;
+    });
+  }
+
+  void _clear() {
+    if (busy || entered.isEmpty) return;
+    setState(() {
+      entered = '';
+      error = false;
+    });
+  }
+
+  Future<void> _autoAccept() async {
+    final s = widget.s;
+    final code = entered;
     setState(() => busy = true);
-    if (widget.replace && !await s.verifyPin(old.text)) {
+
+    if (widget.mode == PinMode.unlock) {
+      final ok = await s.verifyPin(code);
       if (mounted) {
-        notice(context, tr(s, 'invalidPin'));
-        setState(() => busy = false);
+        setState(() {
+          busy = false;
+          if (!ok) {
+            error = true;
+            entered = '';
+          }
+        });
+        if (!ok) notice(context, tr(s, 'invalidPin'));
       }
       return;
     }
-    await s.setPin(pin.text);
-    if (mounted) Navigator.pop(context);
+
+    if (widget.mode == PinMode.deletePin) {
+      final ok = await s.verifyPin(code);
+      if (ok) {
+        await s.deletePin();
+        if (mounted) Navigator.pop(context);
+      } else if (mounted) {
+        setState(() {
+          busy = false;
+          error = true;
+          entered = '';
+        });
+        notice(context, tr(s, 'invalidPin'));
+      }
+      return;
+    }
+
+    if (widget.mode == PinMode.setPin) {
+      if (step == 0) {
+        if (mounted) {
+          setState(() {
+            firstPin = code;
+            entered = '';
+            step = 1;
+            busy = false;
+          });
+        }
+      } else {
+        if (code == firstPin) {
+          await s.setPin(code);
+          if (mounted) Navigator.pop(context);
+        } else if (mounted) {
+          setState(() {
+            entered = '';
+            firstPin = '';
+            step = 0;
+            busy = false;
+            error = true;
+          });
+          notice(context, 'PINs did not match. Try again.');
+        }
+      }
+      return;
+    }
+
+    if (step == 0) {
+      final ok = await s.verifyPin(code);
+      if (mounted) {
+        if (ok) {
+          setState(() {
+            entered = '';
+            step = 1;
+            busy = false;
+          });
+        } else {
+          setState(() {
+            entered = '';
+            busy = false;
+            error = true;
+          });
+          notice(context, tr(s, 'invalidPin'));
+        }
+      }
+    } else if (step == 1) {
+      if (mounted) {
+        setState(() {
+          firstPin = code;
+          entered = '';
+          step = 2;
+          busy = false;
+        });
+      }
+    } else {
+      if (code == firstPin) {
+        await s.setPin(code);
+        if (mounted) Navigator.pop(context);
+      } else if (mounted) {
+        setState(() {
+          entered = '';
+          firstPin = '';
+          step = 1;
+          busy = false;
+          error = true;
+        });
+        notice(context, 'PINs did not match. Try again.');
+      }
+    }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.s;
-    return Scaffold(
-      appBar: AppBar(title: Text(tr(s, widget.replace ? 'changePin' : 'setPin'))),
-      body: pageList([
-        if (widget.replace) ...[
-          TextField(
-            controller: old,
-            obscureText: true,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Current PIN'),
-          ),
-          const SizedBox(height: 12),
-        ],
-        TextField(
-          controller: pin,
-          obscureText: true,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: tr(s, 'pin')),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: again,
-          obscureText: true,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Confirm PIN'),
-        ),
-        const SizedBox(height: 20),
-        FilledButton(onPressed: busy ? null : apply, child: Text(tr(s, 'save'))),
-      ]),
-    );
-  }
-}
-
-class PinUnlockPage extends StatefulWidget {
-  final AppState s;
-
-  const PinUnlockPage(this.s, {super.key});
-
-  @override
-  State<PinUnlockPage> createState() => _PinUnlockPageState();
-}
-
-class _PinUnlockPageState extends State<PinUnlockPage> {
-  final pin = TextEditingController();
-  bool busy = false;
-
-  @override
-  void dispose() {
-    pin.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.s;
-    return Scaffold(
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Padding(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.lock_outline_rounded, size: 70, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(height: 20),
-                Text(tr(s, 'unlock'), style: Theme.of(context).textTheme.headlineSmall),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: pin,
-                  obscureText: true,
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.center,
-                  decoration: InputDecoration(labelText: tr(s, 'pin')),
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: busy
-                        ? null
-                        : () async {
-                            setState(() => busy = true);
-                            final ok = await s.verifyPin(pin.text);
-                            if (mounted) {
-                              setState(() => busy = false);
-                              if (!ok) notice(context, tr(s, 'invalidPin'));
-                            }
-                          },
-                    child: Text(tr(s, 'unlock')),
+  Widget _keyButton(BuildContext context, {String? label, IconData? icon, VoidCallback? onTap}) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          height: 62,
+          alignment: Alignment.center,
+          child: icon != null
+              ? Icon(icon, color: colors.onSurface, size: 22)
+              : Text(
+                  label ?? '',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 12),
-                const Text('The FTP server continues running while the app is locked.', textAlign: TextAlign.center),
-              ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: widget.mode == PinMode.unlock ? null : AppBar(title: Text(heading)),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  iconBadge(context, Icons.lock_outline_rounded, size: 28),
+                  const SizedBox(height: 14),
+                  Text(
+                    heading,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    subheading,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(targetLength, (i) {
+                      final filled = i < entered.length;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 140),
+                        margin: const EdgeInsets.symmetric(horizontal: 7),
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: error
+                              ? colors.error
+                              : filled
+                              ? colors.primary
+                              : Colors.transparent,
+                          border: Border.all(
+                            color: error
+                                ? colors.error
+                                : filled
+                                ? colors.primary
+                                : colors.outline,
+                            width: 2,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 28),
+                  for (final row in [
+                    ['1', '2', '3'],
+                    ['4', '5', '6'],
+                    ['7', '8', '9'],
+                  ]) ...[
+                    Row(
+                      children: [
+                        for (var i = 0; i < 3; i++) ...[
+                          if (i > 0) const SizedBox(width: 12),
+                          Expanded(
+                            child: _keyButton(context, label: row[i], onTap: () => _tapDigit(row[i])),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _keyButton(
+                          context,
+                          icon: Icons.clear_rounded,
+                          onTap: entered.isEmpty ? null : _clear,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _keyButton(context, label: '0', onTap: () => _tapDigit('0')),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _keyButton(
+                          context,
+                          icon: Icons.backspace_outlined,
+                          onTap: entered.isEmpty ? null : _backspace,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -2632,6 +2786,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
       'username': s.username,
       'upload': s.upload,
       'download': s.download,
+      for (final name in AppState.permissionNames) 'perm_$name': s.operationAllowed(name),
+      for (final name in AppState.permissionNames) 'anon_perm_$name': s.anonymousOperationAllowed(name),
       'anonymous': s.anonymous,
       'ftps': s.ftps,
       'overwrite': s.overwrite,
@@ -2679,43 +2835,69 @@ class _ProfilesPageState extends State<ProfilesPage> {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text(tr(s, 'profiles'))),
-      body: pageList([
-        FilledButton.icon(
-          icon: const Icon(Icons.save_outlined),
-          label: Text(tr(s, 'save')),
-          onPressed: () async {
-            final name = await askText(context, s, 'Profile name');
-            if (name == null || name.isEmpty) return;
-            profiles[name] = snapshot();
-            await persist();
-          },
-        ),
-        const SizedBox(height: 12),
-        ...profiles.keys.map(
-          (name) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Card(
-              child: ListTile(
-                leading: iconBadge(context, Icons.bookmark_outline_rounded),
-                title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('Password not included'),
-                onTap: () => load(name),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: profiles.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(28),
+                        child: Text(
+                          tr(s, 'noProfilesFound'),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                        ),
+                      ),
+                    )
+                  : pageList(
+                      profiles.keys
+                          .map(
+                            (name) => Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Card(
+                                child: ListTile(
+                                  title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                  subtitle: const Text('Password not included'),
+                                  onTap: () => load(name),
+                                  trailing: IconButton(
+                                    icon: const Icon(Icons.delete_outline),
+                                    onPressed: () async {
+                                      if (await confirm(context, 'Delete $name?', s)) {
+                                        profiles.remove(name);
+                                        await persist();
+                                      }
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.save_outlined),
+                  label: Text(tr(s, 'save')),
                   onPressed: () async {
-                    if (await confirm(context, 'Delete $name?', s)) {
-                      profiles.remove(name);
-                      await persist();
-                    }
+                    final name = await askText(context, s, 'Profile name');
+                    if (name == null || name.isEmpty) return;
+                    profiles[name] = snapshot();
+                    await persist();
                   },
                 ),
               ),
             ),
-          ),
+          ],
         ),
-      ]),
+      ),
     );
   }
 }
@@ -2781,6 +2963,8 @@ class _ExtraUsersPageState extends State<ExtraUsersPage> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Card(
               child: ExpansionTile(
+                shape: const Border(),
+                collapsedShape: const Border(),
                 leading: iconBadge(context, Icons.person_outline_rounded),
                 title: Text(account['username'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: const Text('Individual FTP permissions · Password stored securely'),
@@ -2827,6 +3011,131 @@ class _ExtraUsersPageState extends State<ExtraUsersPage> {
         const Padding(
           padding: EdgeInsets.all(12),
           child: Text('Changes require server restart.'),
+        ),
+      ]),
+    );
+  }
+}
+
+
+class IpRulesPage extends StatefulWidget {
+  final AppState s;
+  final bool isAllow;
+
+  const IpRulesPage(this.s, {required this.isAllow, super.key});
+
+  @override
+  State<IpRulesPage> createState() => _IpRulesPageState();
+}
+
+class _IpRulesPageState extends State<IpRulesPage> {
+  final controller = TextEditingController();
+  late List<String> rules;
+
+  String get prefKey => widget.isAllow ? 'allowCidrs' : 'blockCidrs';
+
+  @override
+  void initState() {
+    super.initState();
+    final raw = widget.isAllow ? widget.s.allowCidrs : widget.s.blockCidrs;
+    rules = raw.split(RegExp(r'[,\n]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveList() async {
+    final joined = rules.join(', ');
+    await FtpNative.call<bool>('validateCidrs', {'rules': joined});
+    await widget.s.saveString(prefKey, joined);
+    if (widget.s.running && mounted) notice(context, tr(widget.s, 'restart'));
+  }
+
+  Future<void> _add() async {
+    final entry = controller.text.trim();
+    if (entry.isEmpty) return;
+    if (rules.contains(entry)) {
+      notice(context, 'Already in list');
+      return;
+    }
+    try {
+      await FtpNative.call<bool>('validateCidrs', {'rules': entry});
+      rules.add(entry);
+      await _saveList();
+      controller.clear();
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) notice(context, 'Invalid IP or subnet (e.g. 192.168.1.5 or 192.168.1.0/24)');
+    }
+  }
+
+  Future<void> _remove(String item) async {
+    final backup = List<String>.from(rules);
+    rules.remove(item);
+    try {
+      await _saveList();
+      if (mounted) setState(() {});
+    } catch (e) {
+      rules = backup;
+      if (mounted) notice(context, e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: Text(tr(s, widget.isAllow ? 'allowedCidrs' : 'blockedCidrs'))),
+      body: pageList([
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: controller,
+                decoration: const InputDecoration(
+                  hintText: '192.168.1.50 or 192.168.1.0/24',
+                ),
+                onSubmitted: (_) => _add(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: _add,
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Add'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (rules.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Center(
+                child: Text(
+                  widget.isAllow ? tr(s, 'allLocalClients') : tr(s, 'none'),
+                  style: TextStyle(color: colors.onSurfaceVariant),
+                ),
+              ),
+            ),
+          ),
+        ...rules.map(
+          (item) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Card(
+              child: ListTile(
+                title: Text(item, style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'monospace')),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  onPressed: () => _remove(item),
+                ),
+              ),
+            ),
+          ),
         ),
       ]),
     );

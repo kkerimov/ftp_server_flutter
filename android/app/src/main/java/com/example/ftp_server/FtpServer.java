@@ -87,7 +87,15 @@ final class FtpServer implements AutoCloseable {
             try {
                 Socket s=listener.accept();s.setSoTimeout(config.idleSeconds*1000);
                 String ip=s.getInetAddress().getHostAddress();
-                if(!lanAddress(s.getInetAddress()) || !IpRules.permits(s.getInetAddress(), config.allowedCidrs, config.blockedCidrs)) {s.close();db.log("connection_rejected",ip,null,null,"denied","Only local network clients allowed");continue;}
+                if(!lanAddress(s.getInetAddress())) {
+                    s.close();db.log("connection_rejected",ip,null,null,"denied","Rejected non-local IP: "+ip);continue;
+                }
+                if(IpRules.isBlocked(s.getInetAddress(), config.blockedCidrs)) {
+                    s.close();db.log("connection_rejected",ip,null,null,"denied","Blocked IP denied: "+ip);continue;
+                }
+                if(!IpRules.isAllowed(s.getInetAddress(), config.allowedCidrs)) {
+                    s.close();db.log("connection_rejected",ip,null,null,"denied","IP not in allowed list: "+ip);continue;
+                }
                 if(isBlocked(ip)||clients.size()>=config.maxClients){
                     try{s.getOutputStream().write("421 Connection temporarily refused\r\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));}catch(Exception ignored){}
                     s.close();continue;

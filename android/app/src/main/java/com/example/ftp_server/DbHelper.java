@@ -9,7 +9,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 final class DbHelper extends SQLiteOpenHelper {
-    DbHelper(Context ctx) { super(ctx, "ftp_activity.db", null, 3); }
+    DbHelper(Context ctx) { super(ctx, "ftp_activity.db", null, 1); }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE sessions(id TEXT PRIMARY KEY, ip TEXT NOT NULL, port INTEGER, username TEXT, started INTEGER NOT NULL, ended INTEGER, uploaded INTEGER DEFAULT 0, downloaded INTEGER DEFAULT 0)");
         db.execSQL("CREATE INDEX sessions_started ON sessions(started DESC)");
@@ -22,13 +22,10 @@ final class DbHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX transfers_session ON transfers(session_id)");
     }
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Version 2 is the initial published development schema. Future migrations are additive.
-        if (oldVersion < 2) db.execSQL("CREATE TABLE IF NOT EXISTS transfers(id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, path TEXT, direction TEXT, bytes INTEGER, outcome TEXT, time INTEGER)");
-        if (oldVersion < 3){
-            db.execSQL("CREATE INDEX IF NOT EXISTS transfers_time ON transfers(time DESC)");
-            db.execSQL("CREATE INDEX IF NOT EXISTS transfers_session ON transfers(session_id)");
-            db.execSQL("CREATE INDEX IF NOT EXISTS logs_result_time ON logs(result,time DESC)");
-        }
+        db.execSQL("DROP TABLE IF EXISTS transfers");
+        db.execSQL("DROP TABLE IF EXISTS logs");
+        db.execSQL("DROP TABLE IF EXISTS sessions");
+        onCreate(db);
     }
     synchronized void log(String type, String ip, String user, String path, String result, String message) {
         ContentValues v = new ContentValues();

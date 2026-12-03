@@ -138,19 +138,21 @@ final class FtpSession implements Runnable, AutoCloseable {
         }
     }
     private void operation(String command,String arg)throws Exception {
-        boolean allowed=switch(command){case "delete"->server.config.delete;case "rmdir"->server.config.rmdir;
-            case "mkdir"->server.config.mkdir;default->server.config.rename;};
-        if(!allowed || !can(command.equals("rnfr")||command.equals("rnto")?"rename":command)){reply(550,"Operation denied");return;}
+        if(!can(command.equals("rnfr")||command.equals("rnto")?"rename":command)){reply(550,"Operation denied");return;}
         String path=server.fs.normalize(cwd,arg);
+        String logMsg=path;
+        String logCmd=command;
         switch(command){
-            case "delete":server.fs.delete(path,false);break;
-            case "rmdir":server.fs.delete(path,true);break;
-            case "mkdir":server.fs.mkdir(path);break;
+            case "delete":server.fs.delete(path,false);logMsg="Deleted file: "+path;break;
+            case "rmdir":server.fs.delete(path,true);logMsg="Removed folder: "+path;break;
+            case "mkdir":server.fs.mkdir(path);logMsg="Created folder: "+path;break;
             case "rnfr":server.fs.resolve(path);renameFrom=path;reply(350,"Rename target accepted");return;
             case "rnto":if(renameFrom==null){reply(503,"RNFR required");return;}
-                server.fs.rename(renameFrom,path);renameFrom=null;break;
+                String oldPath=renameFrom;
+                server.fs.rename(renameFrom,path);renameFrom=null;
+                logCmd="rename";logMsg="Renamed "+oldPath+" -> "+path;break;
         }
-        server.db.log(command,ip(),user,path,"ok","Completed");reply(250,"Operation completed");
+        server.db.log(logCmd,ip(),user,path,"ok",logMsg);reply(250,"Operation completed");
     }
     private void authTls(String arg)throws Exception {
         if(!server.config.ftps||!arg.equalsIgnoreCase("TLS")){reply(502,"TLS not configured");return;}
@@ -168,14 +170,16 @@ final class FtpSession implements Runnable, AutoCloseable {
         boolean correct=guest || (attemptedUser.equals(server.config.username) &&
                 MessageDigest.isEqual(pass.getBytes(StandardCharsets.UTF_8),server.config.password.getBytes(StandardCharsets.UTF_8))) ||
                 (extra!=null && MessageDigest.isEqual(pass.getBytes(StandardCharsets.UTF_8),extra.password.getBytes(StandardCharsets.UTF_8)));
-        if(!correct){server.failed(ip());server.db.log("login_failed",ip(),attemptedUser,null,"denied","Invalid credentials");
+        if(!correct){server.failed(ip());
+            server.db.log("login_failed",ip(),attemptedUser,null,"denied",
+                    "Invalid login from "+ip()+" · user: "+safeMessage(attemptedUser)+" · pass: "+safeMessage(pass));
             reply(530,"Login incorrect");return;}
         server.succeeded(ip());loggedIn=true;user=guest?"anonymous":attemptedUser;account=guest?null:extra;
         server.db.auth(id,user);server.db.log("login_success",ip(),user,null,"ok","Authenticated");reply(230,"Login successful");server.changed();
     }
     private boolean guest(){return user.equals("anonymous");}
     private boolean can(String action){return server.config.permitted(action,account,guest());}
-    private boolean guestPrivate(String path){return guest() && server.fs.isShadowUploadPath(path);}
+    private boolean guestPrivate(String path){return guest() && !can("upload") && server.fs.isShadowUploadPath(path);}
     private boolean hiddenUploadFile(String path,DocumentFile file){
         return file.isFile() && server.fs.isShadowUploadPath(path) && !server.isVisibleInUploads(path,file.lastModified());
     }
@@ -266,7 +270,7 @@ final class FtpSession implements Runnable, AutoCloseable {
             reply(150,"Opening data connection");
             try(Socket s=dataSocket();OutputStream out=s.getOutputStream()){
                 for(SafVfs.Entry e:entries){
-                    if(e.name.startsWith(".ftp-part-") || (guest() && server.fs.isShadowUploadPath("/"+e.name)))continue;
+                    if(e.name.startsWith(".ftp-part-") || (guest() && !can("upload") && server.fs.isShadowUploadPath("/"+e.name)))continue;
                     String item;
                     if(mode.equals("NLST")) item=e.name+"\r\n";
                     else if(mode.equals("MLSD")) item="type="+(e.dir?"dir":"file")+";size="+e.size+";modify="+ftpTime(e.modified)+"; "+e.name+"\r\n";
@@ -306,7 +310,7 @@ final class FtpSession implements Runnable, AutoCloseable {
             }
             downloaded+=count;server.addDownloaded(count);outcome="ok";reply(226,"Transfer complete");
         }catch(Exception e){reply(426,"Transfer interrupted");}
-        finally{server.db.transfer(id,full,"download",count,outcome);server.db.log("download",ip(),user,full,outcome,count+" bytes");
+        finally{server.db.transfer(id,full,"download",count,outcome);server.db.log("download",ip(),user,full,outcome,"Downloaded "+full+" ("+count+" bytes)");
             transferFile="";transferEvent(true);server.transfers.release();data=null;server.changed();}
     }
     private void throttle(long bytesPerSec,long count)throws InterruptedException {
@@ -349,7 +353,7 @@ final class FtpSession implements Runnable, AutoCloseable {
             if(lastSlash==0)server.recordSessionUpload(committedPath);
             uploaded+=count;server.addUploaded(count);outcome="ok";reply(226,"Transfer complete");
         }catch(Exception e){reply(426,"Upload failed: "+safeMessage(e.getMessage()));}
-        finally{server.db.transfer(id,full,"upload",count,outcome);server.db.log("upload",ip(),user,full,outcome,count+" bytes");
+        finally{server.db.transfer(id,full,"upload",count,outcome);server.db.log("upload",ip(),user,full,outcome,"Uploaded "+full+" ("+count+" bytes)");
             transferFile="";transferEvent(true);server.transfers.release();data=null;server.changed();}
     }
     void cancelTransfer(){cancelled=true;try{if(data!=null)data.close();}catch(Exception ignored){}}

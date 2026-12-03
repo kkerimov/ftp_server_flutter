@@ -42,11 +42,17 @@ final class IpRules {
         }
         return result;
     }
-    static boolean permits(InetAddress ip,String allows,String blocks) throws Exception {
-        for(Range r:parse(blocks))if(r.matches(ip))return false;
+    static boolean isBlocked(InetAddress ip,String blocks) throws Exception {
+        for(Range r:parse(blocks))if(r.matches(ip))return true;
+        return false;
+    }
+    static boolean isAllowed(InetAddress ip,String allows) throws Exception {
         List<Range> allow=parse(allows);
         if(allow.isEmpty())return true;
         for(Range r:allow)if(r.matches(ip))return true;
         return false;
+    }
+    static boolean permits(InetAddress ip,String allows,String blocks) throws Exception {
+        return !isBlocked(ip,blocks) && isAllowed(ip,allows);
     }
 }

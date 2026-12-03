@@ -34,8 +34,14 @@ final class ServerConfig {
         return null;
     }
 
+    JSONObject anonymousPermissions;
+
     boolean permitted(String operation, UserAccount account, boolean guest) {
         if (guest) {
+            if (anonymousPermissions != null) {
+                boolean def = operation.equals("download") || operation.equals("list") || operation.equals("cwd") || operation.equals("resume");
+                return anonymousPermissions.optBoolean(operation, def);
+            }
             switch (operation) {
                 case "upload":
                 case "delete":
@@ -105,6 +111,7 @@ final class ServerConfig {
         c.anonymous = j.optBoolean("anonymous", false);
         c.upload = j.optBoolean("upload", true);
         c.download = j.optBoolean("download", true);
+        c.anonymousPermissions = j.optJSONObject("anonymousPermissions");
         JSONObject permissions = j.optJSONObject("permissions");
         c.list = permissions == null || permissions.optBoolean("list", true);
         c.cwd = permissions == null || permissions.optBoolean("cwd", true);

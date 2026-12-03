@@ -50,7 +50,7 @@ class ClientInfo {
 class AppState extends ChangeNotifier with WidgetsBindingObserver {
   static const int privacyVersion = 1;
   static const String defaultUsername = 'ftpuser';
-  static const String defaultPassword = 'ftp1234';
+  static const String defaultPassword = '1234';
 
   late SharedPreferences preferences;
   static const secure = FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
@@ -87,11 +87,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get isPro => isAppActive;
 
-  bool operationAllowed(String name) {
-    if (name == 'upload') return preferences.getBool('perm_upload') ?? preferences.getBool('upload') ?? true;
-    if (name == 'download') return preferences.getBool('perm_download') ?? preferences.getBool('download') ?? true;
-    return preferences.getBool('perm_$name') ?? (name == 'list' || name == 'cwd' || name == 'resume');
-  }
+  bool operationAllowed(String name) =>
+      preferences.getBool('perm_$name') ??
+      (name == 'upload' || name == 'download' || name == 'list' || name == 'cwd' || name == 'resume');
 
   bool effectiveOperationAllowed(String name) {
     if (name == 'upload' || name == 'download') return operationAllowed(name);
@@ -104,9 +102,22 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> saveOperation(String name, bool enabled) async {
     if (!permissionNames.contains(name)) throw StateError('Unsupported FTP operation');
     await preferences.setBool('perm_$name', enabled);
-    if (name == 'upload' || name == 'download') {
-      await preferences.setBool(name, enabled);
-    }
+    notifyListeners();
+  }
+
+  bool anonymousOperationAllowed(String name) =>
+      preferences.getBool('anon_perm_$name') ??
+      (name == 'download' || name == 'list' || name == 'cwd' || name == 'resume');
+
+  bool effectiveAnonymousOperationAllowed(String name) {
+    if (name == 'upload' || name == 'download') return anonymousOperationAllowed(name);
+    if (!isPro) return name == 'list' || name == 'cwd' || name == 'resume';
+    return anonymousOperationAllowed(name);
+  }
+
+  Future<void> saveAnonymousOperation(String name, bool enabled) async {
+    if (!permissionNames.contains(name)) throw StateError('Unsupported FTP operation');
+    await preferences.setBool('anon_perm_$name', enabled);
     notifyListeners();
   }
 
@@ -189,7 +200,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {
       extraUsers = [];
     }
-    final savedPass = await secure.read(key: 'ftpPassword') ?? '';
+    var savedPass = await secure.read(key: 'ftpPassword') ?? '';
+    if (isPro && savedPass.isEmpty) {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+      final rng = Random.secure();
+      savedPass = List.generate(6, (_) => chars[rng.nextInt(chars.length)]).join();
+      await secure.write(key: 'ftpPassword', value: savedPass);
+    }
     activePassword = isPro ? savedPass : defaultPassword;
     hasPin = (await secure.read(key: 'pinDigest')) != null;
     locked = hasPin;
@@ -315,7 +332,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     for (final raw in results) {
       final item = ShareEntry.fromJson(Map<String, dynamic>.from(raw as Map));
       if (shares.any((e) => e.uri == item.uri)) continue;
-      final clean = item.name.replaceAll(RegExp(r'[/\\]'), '_').replaceFirst(RegExp(r'^\.+'), '').trim();
+      final rawSegment = item.name.split(RegExp(r'[/\\]')).where((e) => e.trim().isNotEmpty).lastOrNull ?? item.name;
+      final clean = rawSegment.replaceFirst(RegExp(r'^\.+'), '').trim();
       final base = clean.isEmpty
           ? 'Shared'
           : clean.toLowerCase() == 'uploads'
@@ -347,6 +365,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  Future<void> removeShares(Set<String> uris) async {
+    if (uris.isEmpty) return;
+    shares.removeWhere((e) => uris.contains(e.uri));
+    await preferences.setString('shares', jsonEncode(shares.map((e) => e.toJson()).toList()));
+    await _syncShares();
+    notifyListeners();
+  }
+
   /// This is a separate writable SAF destination, always shown as /Uploads.
   /// The picker returns a persistently-granted tree URI; it is NOT added to shares.
   Future<void> chooseUploadFolder() async {
@@ -365,6 +391,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await preferences.remove('uploadFolder');
     if (running) await FtpNative.call<bool>('updateUploadFolder', {'folder': ''});
     notifyListeners();
+  }
+
+  Future<void> openUploadFolder() async {
+    if (uploadFolder == null) throw StateError('Select an upload folder first');
+    await FtpNative.call<bool>('openUploadFolder', {'uri': uploadFolder!.uri});
   }
 
   Future<bool> checkPersistedAccess() async {
@@ -423,6 +454,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> start() async {
     if (running || starting) return;
+    await refresh();
+    if (availableIps.isEmpty) {
+      throw StateError('Wi-Fi or Hotspot is required to start the server.');
+    }
     if (port < 1024 || port > 65535) throw StateError('Port must be 1024–65535');
     if (shares.isEmpty && uploadFolder == null) throw StateError('Choose shared files or an Upload folder');
     if (upload && uploadFolder == null) throw StateError('Select a dedicated Upload folder before enabling uploads');
@@ -456,6 +491,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         'allowedCidrs': allowCidrs,
         'blockedCidrs': blockCidrs,
         'permissions': {for (final name in permissionNames) name: effectiveOperationAllowed(name)},
+        'anonymousPermissions': {for (final name in permissionNames) name: effectiveAnonymousOperationAllowed(name)},
         'users': isPro ? extraUsers : <Map<String, dynamic>>[],
         'ftps': ftps,
         'pkcs12Uri': certificateUri,
@@ -568,12 +604,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // No payment verification is wired in. Do not grant Pro from a local preference.
   Future<bool> checkUserActivation() async => true;
 
+  int get pinLength => preferences.getInt('pinLength') ?? 4;
+
   Future<void> setPin(String pin) async {
     final salt = List<int>.generate(16, (_) => Random.secure().nextInt(256));
     final derive = Pbkdf2(macAlgorithm: Hmac.sha256(), iterations: 210000, bits: 256);
     final key = await derive.deriveKey(secretKey: SecretKey(utf8.encode(pin)), nonce: salt);
     final digest = await key.extractBytes();
     await secure.write(key: 'pinDigest', value: '${base64Encode(salt)}:${base64Encode(digest)}');
+    await preferences.setInt('pinLength', pin.length);
     hasPin = true;
     locked = false;
     notifyListeners();
@@ -602,6 +641,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> deletePin() async {
     await secure.delete(key: 'pinDigest');
+    await preferences.remove('pinLength');
     hasPin = false;
     locked = false;
     notifyListeners();

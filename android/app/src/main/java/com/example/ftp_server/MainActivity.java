@@ -119,6 +119,26 @@ public class MainActivity extends FlutterActivity {
                     case "pickTree":pick(Intent.ACTION_OPEN_DOCUMENT_TREE,PICK_TREE,result);break;
                     case "pickFiles":pick(Intent.ACTION_OPEN_DOCUMENT,PICK_FILES,result);break;
                     case "pickCertificate":pick(Intent.ACTION_OPEN_DOCUMENT,PICK_CERT,result);break;
+                    case "openUploadFolder":{
+                        String uriStr=call.argument("uri");
+                        if(uriStr==null||uriStr.isEmpty())throw new IllegalArgumentException("No upload folder selected");
+                        Uri treeUri=Uri.parse(uriStr);
+                        Uri docUri=DocumentsContract.buildDocumentUriUsingTree(treeUri,DocumentsContract.getTreeDocumentId(treeUri));
+                        Intent viewIntent=new Intent(Intent.ACTION_VIEW)
+                                .setDataAndType(docUri,DocumentsContract.Document.MIME_TYPE_DIR)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK);
+                        try{
+                            startActivity(viewIntent);
+                            result.success(true);
+                        }catch(Exception ex){
+                            Intent fallback=new Intent(Intent.ACTION_VIEW)
+                                    .setData(docUri)
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(fallback);
+                            result.success(true);
+                        }
+                        break;
+                    }
                     case "networkPermission":requestPermission("android.permission.ACCESS_LOCAL_NETWORK",REQUEST_LOCAL,result,37);break;
                     case "notificationPermission":requestPermission(Manifest.permission.POST_NOTIFICATIONS,REQUEST_NOTIF,result,33);break;
                     case "permissionStatus":{
@@ -195,7 +215,11 @@ public class MainActivity extends FlutterActivity {
         try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
             if(c!=null && c.moveToFirst())return c.getString(0);
         }catch(Exception ignored){}
-        try{return DocumentsContract.getTreeDocumentId(uri).replaceFirst("^.*:","");}catch(Exception ignored){}
+        try{
+            String id=DocumentsContract.getTreeDocumentId(uri).replaceFirst("^.*:","");
+            int idx=id.lastIndexOf('/');
+            return idx>=0 && idx+1<id.length()?id.substring(idx+1):id;
+        }catch(Exception ignored){}
         return "Shared folder";
     }
 }

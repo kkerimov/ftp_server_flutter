@@ -122,7 +122,7 @@ class _AppGateState extends State<AppGate> with SingleTickerProviderStateMixin {
         ),
       );
     }
-    if (s.locked) return PinUnlockPage(s);
+    if (s.locked) return PinPadPage(s, mode: PinMode.unlock);
     if (!s.accepted) return PrivacyPage(s, initial: true);
     if (!s.setupComplete) return SetupPage(s);
     return HomeShell(s);
