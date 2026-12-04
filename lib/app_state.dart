@@ -265,7 +265,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       running = raw['running'] == true;
       starting = false;
       ip = (raw['ip'] ?? 'Unavailable').toString();
-      availableIps = (raw['ips'] as List? ?? [])
+      final parsedIps = (raw['ips'] as List? ?? [])
           .whereType<Map>()
           .map(
             (e) => {
@@ -276,6 +276,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           )
           .where((e) => e['ip']!.isNotEmpty)
           .toList();
+      if (parsedIps.isNotEmpty || ip == 'Unavailable') {
+        availableIps = parsedIps;
+      }
       if (selectedIp != null && !availableIps.any((e) => e['ip'] == selectedIp)) {
         selectedIp = availableIps.isNotEmpty ? availableIps.first['ip'] : null;
       }
@@ -599,6 +602,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> stop() async {
     await FtpNative.call<bool>('stopServer');
     await refresh();
+    Future<void>.delayed(const Duration(milliseconds: 250), refresh);
   }
 
   Future<void> disconnect(String id) async {
