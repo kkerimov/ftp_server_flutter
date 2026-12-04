@@ -162,6 +162,19 @@ public class MainActivity extends FlutterActivity {
                         result.success(true);
                         break;
                     }
+                    case "syncWidgetConfig": {
+                        boolean isPro = Boolean.TRUE.equals(call.argument("isPro"));
+                        boolean setupComplete = Boolean.TRUE.equals(call.argument("setupComplete"));
+                        boolean hasUploadFolder = Boolean.TRUE.equals(call.argument("hasUploadFolder"));
+                        Number portNum = call.argument("port");
+                        int port = portNum == null ? 2121 : portNum.intValue();
+                        boolean ftps = Boolean.TRUE.equals(call.argument("ftps"));
+                        String config = call.argument("config");
+                        WidgetConfigStore.save(this, isPro, setupComplete, hasUploadFolder, port, ftps, config);
+                        FtpWidgetProvider.updateAll(this);
+                        result.success(true);
+                        break;
+                    }
                     case "exportLogs": {
                         if (pending != null) {
                             result.error("BUSY", "Another picker is open", null);

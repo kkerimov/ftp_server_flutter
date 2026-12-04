@@ -28,6 +28,7 @@ public final class FtpService extends Service {
     private static final String CHANNEL = "ftp_running";
     private static final String STATE_PREF = "ftp_service_state";
     private static volatile FtpService instance;
+    private static volatile boolean starting = false;
     private final Handler main = new Handler(Looper.getMainLooper());
     private FtpServer server;
     private DbHelper db;
@@ -59,6 +60,19 @@ public final class FtpService extends Service {
         m.put("ips", availableIpAddresses());
         m.put("ftps", false);
         return m;
+    }
+
+    static boolean isRunning() {
+        FtpService i = instance;
+        return i != null && i.server != null;
+    }
+
+    static boolean isStarting() {
+        return starting;
+    }
+
+    static void setStarting(boolean value) {
+        starting = value;
     }
 
     static Map<String, Object> snapshot() {
@@ -162,10 +176,12 @@ public final class FtpService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : "";
         if (ACTION_STOP.equals(action)) {
+            starting = false;
             setRunningState(false);
             if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
             else stopForeground(true);
             stopSelf();
+            FtpWidgetProvider.updateAll(this);
             return START_NOT_STICKY;
         }
         if (!ACTION_START.equals(action)) {
@@ -186,6 +202,7 @@ public final class FtpService extends Service {
             ServerConfig c = ServerConfig.parse(json == null ? "{}" : json);
             server = new FtpServer(this, c, db, this::broadcast);
             server.start();
+            starting = false;
             setRunningState(true);
             new Thread(() -> {
                 try {
@@ -198,6 +215,7 @@ public final class FtpService extends Service {
             broadcast();
             refreshNotification();
         } catch (Exception e) {
+            starting = false;
             setRunningState(false);
             db.log("server_error", null, null, null, "error", e.getMessage());
             NativeEvents.send(Map.of("type", "error", "message", e.getMessage() == null ? "Startup failed" : e.getMessage()));
@@ -236,10 +254,12 @@ public final class FtpService extends Service {
         m.put("type", "snapshot");
         NativeEvents.send(m);
         refreshNotification();
+        FtpWidgetProvider.updateAll(this);
     }
 
     @Override
     public void onDestroy() {
+        starting = false;
         main.removeCallbacks(networkMonitor);
         setRunningState(false);
         if (server != null) {
@@ -250,6 +270,7 @@ public final class FtpService extends Service {
         instance = null;
         NativeEvents.send(Map.of("type", "snapshot", "running", false,
                 "clients", Collections.emptyList(), "clientCount", 0, "ip", ipAddress(), "port", 2121, "ftps", false, "totalUploaded", 0, "totalDownloaded", 0));
+        FtpWidgetProvider.updateAll(this);
         super.onDestroy();
     }
 

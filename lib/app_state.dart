@@ -109,6 +109,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> saveOperation(String name, bool enabled) async {
     if (!permissionNames.contains(name)) throw StateError('Unsupported FTP operation');
     await preferences.setBool('perm_$name', enabled);
+    await syncWidgetConfig();
     notifyListeners();
   }
 
@@ -125,11 +126,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> saveAnonymousOperation(String name, bool enabled) async {
     if (!permissionNames.contains(name)) throw StateError('Unsupported FTP operation');
     await preferences.setBool('anon_perm_$name', enabled);
+    await syncWidgetConfig();
     notifyListeners();
   }
 
   Future<void> saveExtraUsers() async {
     await secure.write(key: 'extraFtpUsers', value: jsonEncode(extraUsers));
+    await syncWidgetConfig();
     notifyListeners();
   }
 
@@ -246,6 +249,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await permissions();
     await refresh();
     await checkPersistedAccess();
+    await syncWidgetConfig();
     ready = true;
     notifyListeners();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -310,16 +314,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> saveInt(String key, int value) async {
     await preferences.setInt(key, value);
+    await syncWidgetConfig();
     notifyListeners();
   }
 
   Future<void> saveBool(String key, bool value) async {
     await preferences.setBool(key, value);
+    await syncWidgetConfig();
     notifyListeners();
   }
 
   Future<void> saveString(String key, String value) async {
     await preferences.setString(key, value);
+    await syncWidgetConfig();
     notifyListeners();
   }
 
@@ -332,20 +339,24 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> finishSetup() async {
     await preferences.setBool('setupComplete', true);
     setupComplete = true;
+    await syncWidgetConfig();
     notifyListeners();
   }
 
   Future<void> setPassword(String value) async {
     await secure.write(key: 'ftpPassword', value: value);
     activePassword = value;
+    await syncWidgetConfig();
     notifyListeners();
   }
 
   Future<bool> get hasPassword async =>
       !isPro || (await secure.read(key: 'ftpPassword') ?? '').isNotEmpty;
 
-  Future<void> setCertPassword(String value) =>
-      secure.write(key: 'certificatePassword', value: value);
+  Future<void> setCertPassword(String value) async {
+    await secure.write(key: 'certificatePassword', value: value);
+    await syncWidgetConfig();
+  }
 
   Future<void> addShares(bool folder) async {
     final results = await FtpNative.call<List<dynamic>>(folder ? 'pickTree' : 'pickFiles');
@@ -372,6 +383,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     await preferences.setString('shares', jsonEncode(shares.map((e) => e.toJson()).toList()));
     await _syncShares();
+    await syncWidgetConfig();
     notifyListeners();
   }
 
@@ -387,6 +399,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     shares.removeWhere((e) => e.uri == uri);
     await preferences.setString('shares', jsonEncode(shares.map((e) => e.toJson()).toList()));
     await _syncShares();
+    await syncWidgetConfig();
     notifyListeners();
   }
 
@@ -395,6 +408,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     shares.removeWhere((e) => uris.contains(e.uri));
     await preferences.setString('shares', jsonEncode(shares.map((e) => e.toJson()).toList()));
     await _syncShares();
+    await syncWidgetConfig();
     notifyListeners();
   }
 
@@ -411,6 +425,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       await FtpNative.call<bool>('updateUploadFolder', {
         'folder': jsonEncode(uploadFolder!.toJson()),
       });
+    await syncWidgetConfig();
     notifyListeners();
   }
 
@@ -418,6 +433,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     uploadFolder = null;
     await preferences.remove('uploadFolder');
     if (running) await FtpNative.call<bool>('updateUploadFolder', {'folder': ''});
+    await syncWidgetConfig();
     notifyListeners();
   }
 
@@ -462,6 +478,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> clearCertificate() async {
     await preferences.remove('pkcs12Uri');
     await secure.delete(key: 'certificatePassword');
+    await syncWidgetConfig();
     notifyListeners();
   }
 
@@ -482,6 +499,57 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         false;
     await permissions();
     return ok;
+  }
+
+  Future<Map<String, dynamic>> _buildServerConfig(String password) async => {
+    'port': port,
+    'passiveFrom': passiveFrom,
+    'passiveTo': passiveTo,
+    'maxClients': maxClients,
+    'maxTransfers': maxClients.clamp(2, 10),
+    'username': username,
+    'password': password,
+    'anonymous': anonymous,
+    'upload': upload,
+    'download': download,
+    'shares': shares.map((e) => e.toJson()).toList(),
+    'uploadFolder': uploadFolder?.toJson(),
+    'overwrite': effectiveOperationAllowed('overwrite') ? overwrite : 'reject',
+    'maxUploadBytes': maxUploadMb * 1024 * 1024,
+    'uploadBytesPerSecond': uploadLimitKbps * 1024,
+    'downloadBytesPerSecond': downloadLimitKbps * 1024,
+    'allowedCidrs': allowCidrs,
+    'blockedCidrs': blockCidrs,
+    'permissions': {for (final name in permissionNames) name: effectiveOperationAllowed(name)},
+    'anonymousPermissions': {
+      for (final name in permissionNames) name: effectiveAnonymousOperationAllowed(name),
+    },
+    'users': isPro ? extraUsers : <Map<String, dynamic>>[],
+    'ftps': ftps,
+    'pkcs12Uri': certificateUri,
+    'pkcs12Password': await secure.read(key: 'certificatePassword') ?? '',
+  };
+
+  Future<void> syncWidgetConfig() async {
+    try {
+      String? configJson;
+      if (isPro && setupComplete && uploadFolder != null) {
+        final password = await secure.read(key: 'ftpPassword') ?? '';
+        if (anonymous || password.isNotEmpty) {
+          configJson = jsonEncode(await _buildServerConfig(password));
+        }
+      }
+      await FtpNative.call<bool>('syncWidgetConfig', {
+        'isPro': isPro,
+        'setupComplete': setupComplete,
+        'hasUploadFolder': uploadFolder != null,
+        'port': port,
+        'ftps': ftps,
+        'config': configJson,
+      });
+    } catch (_) {
+      // Widget sync is best-effort and should never block app flows.
+    }
   }
 
   Future<void> start() async {
@@ -505,34 +573,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     lastError = '';
     notifyListeners();
     try {
-      final c = <String, dynamic>{
-        'port': port,
-        'passiveFrom': passiveFrom,
-        'passiveTo': passiveTo,
-        'maxClients': maxClients,
-        'maxTransfers': maxClients.clamp(2, 10),
-        'username': username,
-        'password': password,
-        'anonymous': anonymous,
-        'upload': upload,
-        'download': download,
-        'shares': shares.map((e) => e.toJson()).toList(),
-        'uploadFolder': uploadFolder?.toJson(),
-        'overwrite': effectiveOperationAllowed('overwrite') ? overwrite : 'reject',
-        'maxUploadBytes': maxUploadMb * 1024 * 1024,
-        'uploadBytesPerSecond': uploadLimitKbps * 1024,
-        'downloadBytesPerSecond': downloadLimitKbps * 1024,
-        'allowedCidrs': allowCidrs,
-        'blockedCidrs': blockCidrs,
-        'permissions': {for (final name in permissionNames) name: effectiveOperationAllowed(name)},
-        'anonymousPermissions': {
-          for (final name in permissionNames) name: effectiveAnonymousOperationAllowed(name),
-        },
-        'users': isPro ? extraUsers : <Map<String, dynamic>>[],
-        'ftps': ftps,
-        'pkcs12Uri': certificateUri,
-        'pkcs12Password': await secure.read(key: 'certificatePassword') ?? '',
-      };
+      final c = await _buildServerConfig(password);
       await FtpNative.call<bool>('startServer', {'config': jsonEncode(c)});
       // The service can fail asynchronously after Android accepts the Intent.
       for (var i = 0; i < 8; i++) {
@@ -597,6 +638,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void profileLoaded() {
+    syncWidgetConfig();
     notifyListeners();
   }
 
@@ -701,6 +743,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       refresh();
       permissions();
       checkPersistedAccess();
+      syncWidgetConfig();
     }
     if (hasPin && (state == AppLifecycleState.paused || state == AppLifecycleState.hidden)) {
       locked = true;

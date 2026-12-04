@@ -37,6 +37,19 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice"
             android:stopWithTask="false" />
+        <receiver
+            android:name=".FtpWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.ftp_server.WIDGET_TOGGLE" />
+                <action android:name="com.example.ftp_server.WIDGET_COPY" />
+                <action android:name="com.example.ftp_server.WIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ftp_widget_info" />
+        </receiver>
     </application>
     <queries>
         <intent>
