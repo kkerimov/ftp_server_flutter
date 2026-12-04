@@ -200,6 +200,7 @@ public class FtpWidgetProvider extends AppWidgetProvider {
         );
 
         views.setViewVisibility(R.id.widget_loading, starting ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_copy_btn, running ? View.VISIBLE : View.GONE);
 
         String serverLabel = WidgetConfigStore.isFtps(context) ? "FTPS Server" : "FTP & FTPS Server";
         views.setTextViewText(R.id.widget_title, serverLabel);

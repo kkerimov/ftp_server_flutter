@@ -1,1 +1,1 @@
-bool isAppActive = true;
+bool isAppActive = false;

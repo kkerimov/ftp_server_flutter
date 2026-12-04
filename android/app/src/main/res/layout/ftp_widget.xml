@@ -59,6 +59,7 @@
         android:contentDescription="Copy server address"
         android:padding="6dp"
         android:scaleType="centerInside"
-        android:src="@drawable/ic_widget_copy" />
+        android:src="@drawable/ic_widget_copy"
+        android:visibility="gone" />
 
 </LinearLayout>
