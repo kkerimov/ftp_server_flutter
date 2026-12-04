@@ -9,6 +9,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'settings.dart';
+import 'strings.dart';
 
 class FtpNative {
   static const methods = MethodChannel('ftp_server/methods');
@@ -288,7 +289,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       downloadRate = (raw['averageDownloadSpeed'] as num?)?.toInt() ?? 0;
       if (!running) liveTransfers.clear();
     } else if (type == 'error') {
-      lastError = (raw['message'] ?? 'Server error').toString();
+      lastError = (raw['message'] ?? tr(this, 'serverError')).toString();
       starting = false;
       running = false;
     } else if (type == 'transfer') {
@@ -418,7 +419,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final results = await FtpNative.call<List<dynamic>>('pickTree');
     if (results == null || results.isEmpty) return;
     final item = ShareEntry.fromJson(Map<String, dynamic>.from(results.first as Map));
-    if (!item.tree) throw StateError('Choose a folder, not a file');
+    if (!item.tree) throw StateError(tr(this, 'chooseFolderNotFile'));
     uploadFolder = ShareEntry(item.name, item.uri, true);
     await preferences.setString('uploadFolder', jsonEncode(uploadFolder!.toJson()));
     if (running)
@@ -438,7 +439,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> openUploadFolder() async {
-    if (uploadFolder == null) throw StateError('Select an upload folder first');
+    if (uploadFolder == null) throw StateError(tr(this, 'selectUploadFolderFirst'));
     await FtpNative.call<bool>('openUploadFolder', {'uri': uploadFolder!.uri});
   }
 
@@ -456,13 +457,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         if (uploadFolder != null && invalid.contains(uploadFolder!.uri)) 'Uploads',
       ];
       if (invalid.isNotEmpty) {
-        lastError = 'Storage access revoked. Re-select: ${revokedNames.join(', ')}.';
+        lastError = trf(this, 'storageAccessRevokedError', {'names': revokedNames.join(', ')});
         notifyListeners();
         return false;
       }
       return true;
     } catch (e) {
-      lastError = 'Storage access check failed: $e';
+      lastError = trf(this, 'storageAccessCheckFailed', {'error': e});
       notifyListeners();
       return false;
     }
@@ -556,19 +557,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (running || starting) return;
     await refresh();
     if (availableIps.isEmpty) {
-      throw StateError('Wi-Fi or Hotspot is required to start the server.');
+      throw StateError(tr(this, 'wifiRequired'));
     }
-    if (port < 1024 || port > 65535) throw StateError('Port must be 1024–65535');
+    if (port < 1024 || port > 65535) throw StateError(tr(this, 'portRangeError'));
     if (shares.isEmpty && uploadFolder == null)
-      throw StateError('Choose shared files or an Upload folder');
+      throw StateError(tr(this, 'chooseSharesOrUploadFolder'));
     if (upload && uploadFolder == null)
-      throw StateError('Select a dedicated Upload folder before enabling uploads');
-    if (!await checkPersistedAccess()) throw StateError('Re-grant access to selected folders');
+      throw StateError(tr(this, 'selectUploadFolderBeforeUploads'));
+    if (!await checkPersistedAccess()) throw StateError(tr(this, 'regrantFolderAccess'));
     final password = isPro ? (await secure.read(key: 'ftpPassword') ?? '') : defaultPassword;
     activePassword = password;
-    if (!anonymous && password.isEmpty) throw StateError('Set a password');
+    if (!anonymous && password.isEmpty) throw StateError(tr(this, 'setPasswordError'));
     final perm = await permissions();
-    if (perm['network'] != true) throw StateError('Local network access is required');
+    if (perm['network'] != true) throw StateError(tr(this, 'localNetworkRequired'));
     starting = true;
     lastError = '';
     notifyListeners();
@@ -585,7 +586,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         throw StateError(
           lastError.isNotEmpty
               ? lastError
-              : 'FTP service did not start. Check notifications and logs.',
+              : tr(this, 'ftpServiceNotStarted'),
         );
     } catch (e) {
       starting = false;

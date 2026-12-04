@@ -251,37 +251,13 @@ class PrivacyPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const info = {
-      'en': [
-        'Your phone runs an FTP & FTPS Server that other devices on your local network can connect to.',
-        'You choose each shared file or folder using Android’s file picker. Session history and activity logs stay in local SQLite storage.',
-        'Standard FTP sends usernames, passwords and files without encryption. Do not use it on untrusted networks.',
-        'Explicit FTPS encrypts transfers with the built-in certificate or your own PKCS#12 certificate. Keep credentials private.',
-        'Android may stop background services under battery, network or foreground-service restrictions. This app only requests permissions needed for its features.',
-      ],
-      'az': [
-        'Telefonunuz lokal şəbəkədəki cihazlar üçün FTP & FTPS Serveri işlədir.',
-        'Paylaşılan faylları Android fayl seçicisindən seçirsiniz. Bağlantı və fəaliyyət tarixçəsi lokal SQLite bazasında qalır.',
-        'Adi FTP istifadəçi adı, şifrə və faylları şifrələmədən ötürür. Etibarsız şəbəkələrdə istifadə etməyin.',
-        'Açıq FTPS daxili və ya öz PKCS#12 sertifikatınızla ötürmələri şifrələyir. Giriş məlumatlarını qoruyun.',
-        'Android enerji və fon məhdudiyyətlərinə görə xidməti dayandıra bilər. Yalnız zəruri icazələr istənilir.',
-      ],
-      'tr': [
-        'Telefonunuz yerel ağdaki cihazlar için FTP sunucusu çalıştırır.',
-        'Paylaşılacak dosyaları Android dosya seçicisiyle belirlersiniz. Etkinlik kayıtları cihazda SQLite içinde kalır.',
-        'Standart FTP kullanıcı adı, şifre ve dosyaları şifrelemeden aktarır. Güvenilmeyen ağlarda kullanmayın.',
-        'Açık FTPS yerleşik veya kendi PKCS#12 sertifikanızla aktarımları şifreler.',
-        'Android pil ve arka plan kısıtlamaları sunucuyu durdurabilir. Yalnızca gerekli izinler istenir.',
-      ],
-      'ru': [
-        'Телефон запускает FTP-сервер для устройств в локальной сети.',
-        'Общие файлы выбираются через системный проводник Android. История подключений и журнал хранятся локально в SQLite.',
-        'Обычный FTP передаёт логины, пароли и файлы без шифрования. Не используйте его в ненадёжных сетях.',
-        'Явный FTPS шифрует соединение встроенным или вашим сертификатом PKCS#12.',
-        'Android может остановить фоновую службу из-за ограничений батареи. Запрашиваются только нужные разрешения.',
-      ],
-    };
-    final lines = info[s.language] ?? info['en']!;
+    final lines = [
+      tr(s, 'privacyInfo1'),
+      tr(s, 'privacyInfo2'),
+      tr(s, 'privacyInfo3'),
+      tr(s, 'privacyInfo4'),
+      tr(s, 'privacyInfo5'),
+    ];
     final icons = [
       Icons.devices_rounded,
       Icons.folder_shared_outlined,
@@ -401,11 +377,11 @@ class _SetupPageState extends State<SetupPage> {
   Future<void> _grant(String type) async {
     final s = widget.s;
     final rationale = type == 'network'
-        ? 'Allow devices on your Wi-Fi or hotspot to connect to this phone.'
-        : 'Notifications show when the server is active with a quick Stop button. You can skip this if you prefer.';
+        ? tr(s, 'networkPermissionRationale')
+        : tr(s, 'notificationPermissionRationale');
     if (!await confirm(context, rationale, s)) return;
     final ok = await s.requestPermission(type);
-    if (!ok && mounted) notice(context, 'Permission was not granted');
+    if (!ok && mounted) notice(context, tr(s, 'permissionNotGranted'));
     await _check();
   }
 
@@ -608,7 +584,7 @@ class _SetupPageState extends State<SetupPage> {
         ], showHeaderIcon: false),
         section(context, tr(s, 'network'), [
           ListTile(
-            title: Text(s.effectiveIp, style: const TextStyle(fontWeight: FontWeight.w600)),
+            title: Text(s.effectiveIp == 'Unavailable' ? tr(s, 'notAvailable') : s.effectiveIp, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text(tr(s, 'connectWifi')),
             trailing: IconButton(onPressed: s.refresh, icon: const Icon(Icons.refresh_rounded)),
           ),
@@ -936,7 +912,7 @@ class _DashboardPageState extends State<DashboardPage> {
                           ),
                           IconButton(
                             visualDensity: VisualDensity.compact,
-                            tooltip: showPassword ? 'Hide' : 'Show',
+                            tooltip: showPassword ? tr(s, 'hide') : tr(s, 'show'),
                             onPressed: () => setState(() => showPassword = !showPassword),
                             icon: Icon(
                               showPassword
@@ -992,7 +968,7 @@ class _DashboardPageState extends State<DashboardPage> {
                             if (!s.ftps &&
                                 await confirm(
                                   context,
-                                  'Standard FTP is not encrypted. Only use it on a trusted Wi-Fi or hotspot network.',
+                                  tr(s, 'unencryptedFtpWarning'),
                                   s,
                                 )) {
                               await s.start();
@@ -1079,7 +1055,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
               ),
               Text(
-                '${Duration(milliseconds: s.sessionElapsedMs).inMinutes} min',
+                trf(s, 'minutesShort', {'count': Duration(milliseconds: s.sessionElapsedMs).inMinutes}),
                 style: Theme.of(
                   context,
                 ).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
@@ -1239,7 +1215,7 @@ class _ServerPageState extends State<ServerPage> {
     if (text == null) return;
     final n = int.tryParse(text);
     if (n == null || n < min || n > max) {
-      if (c.mounted) notice(c, 'Enter a number between $min and $max');
+      if (c.mounted) notice(c, trf(s, 'enterNumberBetween', {'min': min, 'max': max}));
       return;
     }
     await s.saveInt(key, n);
@@ -1252,7 +1228,7 @@ class _ServerPageState extends State<ServerPage> {
     if (raw == null) return;
     final v = int.tryParse(raw);
     if (v == null || v < 0 || v > 100000000) {
-      if (c.mounted) notice(c, 'Enter a number from 0 to 100000000');
+      if (c.mounted) notice(c, tr(s, 'enterNumberFromZero'));
       return;
     }
     await s.saveInt(key, v);
@@ -1282,21 +1258,21 @@ class _ServerPageState extends State<ServerPage> {
         ),
         ListTile(
           title: Text(
-            '${tr(s, 'passive')} · from',
+            tr(s, 'passiveFrom'),
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           subtitle: Text('${s.passiveFrom}'),
           trailing: editBadge(context),
-          onTap: () => _editNumber(context, 'Passive range start', 'passiveFrom', s.passiveFrom),
+          onTap: () => _editNumber(context, tr(s, 'passiveRangeStart'), 'passiveFrom', s.passiveFrom),
         ),
         ListTile(
           title: Text(
-            '${tr(s, 'passive')} · to',
+            tr(s, 'passiveTo'),
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           subtitle: Text('${s.passiveTo}'),
           trailing: editBadge(context),
-          onTap: () => _editNumber(context, 'Passive range end', 'passiveTo', s.passiveTo),
+          onTap: () => _editNumber(context, tr(s, 'passiveRangeEnd'), 'passiveTo', s.passiveTo),
         ),
         ListTile(
           title: Text(tr(s, 'maxClients'), style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -1415,12 +1391,12 @@ class _ServerPageState extends State<ServerPage> {
                     ),
                     subtitle: Text(
                       s.certificateUri.isNotEmpty
-                          ? 'Custom certificate selected'
-                          : 'Using built-in certificate (tap to choose your own)',
+                          ? tr(s, 'customCertSelected')
+                          : tr(s, 'builtinCertHint'),
                     ),
                     trailing: s.certificateUri.isNotEmpty
                         ? IconButton(
-                            tooltip: 'Use built-in certificate',
+                            tooltip: tr(s, 'useBuiltinCert'),
                             icon: const Icon(Icons.restore_rounded, color: brightGreen),
                             onPressed: () async {
                               await s.clearCertificate();
@@ -1472,7 +1448,7 @@ class _ServerPageState extends State<ServerPage> {
               proBadge(context),
             ],
           ),
-          subtitle: Text('${s.extraUsers.length} accounts'),
+          subtitle: Text(trf(s, 'accountsCount', {'count': s.extraUsers.length})),
           trailing: Icon(
             s.isPro ? Icons.chevron_right_rounded : Icons.lock_outline,
             size: s.isPro ? 24 : 18,
@@ -1512,7 +1488,7 @@ class _ServerPageState extends State<ServerPage> {
                       await s.openUploadFolder();
                     } catch (e) {
                       if (context.mounted)
-                        notice(context, 'File manager not available on this device');
+                        notice(context, tr(s, 'fileManagerUnavailable'));
                     }
                   },
                   icon: const Icon(Icons.folder_open_rounded, size: 18),
@@ -1520,7 +1496,7 @@ class _ServerPageState extends State<ServerPage> {
                 ),
                 TextButton.icon(
                   onPressed: () async {
-                    if (await confirm(context, 'Remove the selected upload folder?', s))
+                    if (await confirm(context, tr(s, 'confirmRemoveUploadFolder'), s))
                       await s.clearUploadFolder();
                   },
                   icon: const Icon(Icons.remove_circle_outline, size: 18),
@@ -1557,7 +1533,7 @@ class _ServerPageState extends State<ServerPage> {
                     )
                   : null,
               title: Text(e.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(e.tree ? 'Folder' : 'File'),
+              subtitle: Text(e.tree ? tr(s, 'folder') : tr(s, 'file')),
               onLongPress: () {
                 setState(() {
                   selectingShares = true;
@@ -1578,10 +1554,10 @@ class _ServerPageState extends State<ServerPage> {
               trailing: selectingShares
                   ? null
                   : IconButton(
-                      tooltip: 'Remove',
+                      tooltip: tr(s, 'remove'),
                       icon: const Icon(Icons.remove_circle_outline),
                       onPressed: () async {
-                        if (await confirm(context, 'Remove ${e.name} from sharing?', s))
+                        if (await confirm(context, trf(s, 'confirmRemoveShare', {'name': e.name}), s))
                           await s.removeShare(e.uri);
                       },
                     ),
@@ -1601,7 +1577,7 @@ class _ServerPageState extends State<ServerPage> {
                             : () async {
                                 if (await confirm(
                                   context,
-                                  'Remove ${selectedShareUris.length} selected items from sharing?',
+                                  trf(s, 'confirmRemoveSelectedShares', {'count': selectedShareUris.length}),
                                   s,
                                 )) {
                                   await s.removeShares(Set<String>.from(selectedShareUris));
@@ -1626,8 +1602,8 @@ class _ServerPageState extends State<ServerPage> {
                         },
                         child: Text(
                           selectedShareUris.length == s.shares.length
-                              ? 'Deselect all'
-                              : 'Select all',
+                              ? tr(s, 'deselectAll')
+                              : tr(s, 'selectAll'),
                         ),
                       ),
                       TextButton(
@@ -1706,7 +1682,7 @@ class _ServerPageState extends State<ServerPage> {
         Padding(
           padding: const EdgeInsets.all(12),
           child: Text(
-            'All file permissions are strictly enforced by the server.',
+            tr(s, 'permissionsEnforcedNote'),
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
@@ -1751,21 +1727,21 @@ class _ServerPageState extends State<ServerPage> {
         ),
         ListTile(
           title: Text(tr(s, 'uploadLimit'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text('${s.maxUploadMb} MiB (0 = unlimited)'),
+          subtitle: Text(trf(s, 'uploadLimitValue', {'value': s.maxUploadMb})),
           trailing: editBadge(context),
           onTap: () =>
               _editNonNegative(context, tr(s, 'uploadLimit'), 'maxUploadMb', s.maxUploadMb),
         ),
         ListTile(
           title: Text(tr(s, 'uploadSpeed'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text('${s.uploadLimitKbps} KiB/s (0 = unlimited)'),
+          subtitle: Text(trf(s, 'speedLimitValue', {'value': s.uploadLimitKbps})),
           trailing: editBadge(context),
           onTap: () =>
               _editNonNegative(context, tr(s, 'uploadSpeed'), 'uploadLimitKbps', s.uploadLimitKbps),
         ),
         ListTile(
           title: Text(tr(s, 'downloadSpeed'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text('${s.downloadLimitKbps} KiB/s (0 = unlimited)'),
+          subtitle: Text(trf(s, 'speedLimitValue', {'value': s.downloadLimitKbps})),
           trailing: editBadge(context),
           onTap: () => _editNonNegative(
             context,
@@ -1957,7 +1933,7 @@ class _DevicesPageState extends State<DevicesPage> {
                         icon: const Icon(Icons.link_off_rounded),
                         label: Text(tr(s, 'disconnect')),
                         onPressed: () async {
-                          if (await confirm(context, 'Disconnect ${d.ip}?', s))
+                          if (await confirm(context, trf(s, 'confirmDisconnect', {'ip': d.ip}), s))
                             await s.disconnect(d.id);
                         },
                       ),
@@ -1991,7 +1967,7 @@ class _DevicesPageState extends State<DevicesPage> {
           builder: (context, snap) {
             if (!snap.hasData) return const Center(child: CircularProgressIndicator());
             if (snap.data!.isEmpty)
-              return const Card(child: ListTile(title: Text('No previous sessions')));
+              return Card(child: ListTile(title: Text(tr(s, 'noPreviousSessions'))));
             return Column(
               children: snap.data!.map((e) {
                 final active = e['ended'] == null;
@@ -2005,7 +1981,7 @@ class _DevicesPageState extends State<DevicesPage> {
                         color: active ? AppTheme.successColor : colors.outline,
                       ),
                       title: Text(
-                        '${e['ip'] ?? ''} · ${e['username'] ?? 'guest'}',
+                        '${e['ip'] ?? ''} · ${e['username'] ?? tr(s, 'guest')}',
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(moment(s, (e['started'] as num?)?.toInt() ?? 0)),
@@ -2117,7 +2093,7 @@ class _LogsPageState extends State<LogsPage> {
           IconButton.filledTonal(
             tooltip: tr(s, 'clear'),
             onPressed: () async {
-              if (await confirm(context, 'Delete all activity logs?', s)) {
+              if (await confirm(context, tr(s, 'confirmClearLogs'), s)) {
                 await s.clearLogs();
                 offset = 0;
                 reload();
@@ -2281,7 +2257,7 @@ class _LogsPageState extends State<LogsPage> {
                         children: [
                           Expanded(
                             child: Text(
-                              '${e['type'] ?? 'Event'}',
+                              '${e['type'] ?? tr(s, 'event')}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontWeight: FontWeight.w700),
@@ -2308,7 +2284,7 @@ class _LogsPageState extends State<LogsPage> {
                       subtitle: Text(
                         [
                           '${moment(s, (e['time'] as num?)?.toInt() ?? 0)}${(e['ip'] ?? '').toString().isNotEmpty ? ' · ${e['ip']}' : ''}${(e['username'] ?? '').toString().isNotEmpty ? ' · ${e['username']}' : ''}',
-                          if ((e['path'] ?? '').toString().isNotEmpty) 'File: ${e['path']}',
+                          if ((e['path'] ?? '').toString().isNotEmpty) trf(s, 'filePathLine', {'path': e['path']}),
                           if ((e['message'] ?? '').toString().isNotEmpty) e['message'].toString(),
                         ].join('\n'),
                         maxLines: 4,
@@ -2329,7 +2305,7 @@ class _LogsPageState extends State<LogsPage> {
                             reload();
                           }
                         : null,
-                    child: const Text('Previous'),
+                    child: Text(tr(s, 'previous')),
                   ),
                   TextButton(
                     onPressed: entries.length == 50
@@ -2338,7 +2314,7 @@ class _LogsPageState extends State<LogsPage> {
                             reload();
                           }
                         : null,
-                    child: const Text('Next'),
+                    child: Text(tr(s, 'next')),
                   ),
                 ],
               ),
@@ -2407,9 +2383,9 @@ class SettingsPage extends StatelessWidget {
           title: Text(tr(s, 'clock'), style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: DropdownButton<String>(
             value: s.timeFormat,
-            items: const [
-              DropdownMenuItem(value: '24', child: Text('24 h')),
-              DropdownMenuItem(value: '12', child: Text('12 h')),
+            items: [
+              DropdownMenuItem(value: '24', child: Text(tr(s, 'clock24'))),
+              DropdownMenuItem(value: '12', child: Text(tr(s, 'clock12'))),
             ],
             onChanged: (v) {
               if (v != null) s.saveString('clock', v);
@@ -2473,7 +2449,7 @@ class SettingsPage extends StatelessWidget {
                         if (!ok && context.mounted) {
                           notice(
                             context,
-                            'Enable notifications in Android App Settings if previously denied.',
+                            tr(s, 'enableNotificationsInSettings'),
                           );
                         }
                       },
@@ -2486,14 +2462,14 @@ class SettingsPage extends StatelessWidget {
         ),
         ListTile(
           title: Text(tr(s, 'retention'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text('${s.retention} days'),
+          subtitle: Text(trf(s, 'daysCount', {'count': s.retention})),
           trailing: DropdownButton<int>(
             value: s.retention,
             items: const [
               7,
               30,
               90,
-            ].map((e) => DropdownMenuItem(value: e, child: Text('$e days'))).toList(),
+            ].map((e) => DropdownMenuItem(value: e, child: Text(trf(s, 'daysCount', {'count': e})))).toList(),
             onChanged: (v) {
               if (v != null) s.setRetention(v);
             },
@@ -2604,26 +2580,27 @@ class _PinPadPageState extends State<PinPadPage> {
       case PinMode.deletePin:
         return tr(s, 'deletePin');
       case PinMode.setPin:
-        return step == 0 ? tr(s, 'setPin') : 'Confirm PIN';
+        return step == 0 ? tr(s, 'setPin') : tr(s, 'confirmPin');
       case PinMode.changePin:
-        if (step == 0) return 'Current PIN';
+        if (step == 0) return tr(s, 'currentPin');
         if (step == 1) return tr(s, 'changePin');
-        return 'Confirm PIN';
+        return tr(s, 'confirmPin');
     }
   }
 
   String get subheading {
+    final s = widget.s;
     switch (widget.mode) {
       case PinMode.unlock:
-        return 'The server stays active while the app is locked.';
+        return tr(s, 'pinUnlockSubheading');
       case PinMode.deletePin:
-        return 'Enter your current PIN to remove app lock.';
+        return tr(s, 'pinDeleteSubheading');
       case PinMode.setPin:
-        return step == 0 ? 'Enter a 4-digit PIN.' : 'Re-enter your 4-digit PIN.';
+        return step == 0 ? tr(s, 'pinSetEnter') : tr(s, 'pinSetReenter');
       case PinMode.changePin:
-        if (step == 0) return 'Enter your current PIN.';
-        if (step == 1) return 'Enter a new 4-digit PIN.';
-        return 'Re-enter your new 4-digit PIN.';
+        if (step == 0) return tr(s, 'pinCurrentEnter');
+        if (step == 1) return tr(s, 'pinNewEnter');
+        return tr(s, 'pinNewReenter');
     }
   }
 
@@ -2712,7 +2689,7 @@ class _PinPadPageState extends State<PinPadPage> {
             busy = false;
             error = true;
           });
-          notice(context, 'PINs did not match. Try again.');
+          notice(context, tr(s, 'pinsDoNotMatch'));
         }
       }
       return;
@@ -2757,7 +2734,7 @@ class _PinPadPageState extends State<PinPadPage> {
           busy = false;
           error = true;
         });
-        notice(context, 'PINs did not match. Try again.');
+        notice(context, tr(s, 'pinsDoNotMatch'));
       }
     }
   }
@@ -2914,25 +2891,22 @@ class ProPage extends StatelessWidget {
       Icon(Icons.workspace_premium_rounded, size: 78, color: Theme.of(context).colorScheme.primary),
       const SizedBox(height: 12),
       Center(
-        child: Text('FTP & FTPS Server Pro', style: Theme.of(context).textTheme.headlineMedium),
+        child: Text(tr(s, 'proTitle'), style: Theme.of(context).textTheme.headlineMedium),
       ),
       const SizedBox(height: 12),
-      const Text(
-        'More clients, multiple FTP accounts, fine-grained permissions, IP access rules, transfer limits, custom profiles, advanced logs and scheduled operations.',
+      Text(
+        tr(s, 'proDescription'),
         textAlign: TextAlign.center,
       ),
       const SizedBox(height: 20),
-      _plan(context, tr(s, 'monthly'), '\$1.99 / month'),
+      _plan(context, tr(s, 'monthly'), tr(s, 'monthlyPrice')),
       const SizedBox(height: 10),
-      _plan(context, tr(s, 'lifetime'), '\$8.00 · one-time'),
+      _plan(context, tr(s, 'lifetime'), tr(s, 'lifetimePrice')),
       const SizedBox(height: 10),
       Card(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Text(
-            '${tr(s, 'buyLater')}. Billing is not connected and no purchase button activates Pro. '
-            'All users remain on Free until a verified entitlement provider is implemented.',
-          ),
+          child: Text(trf(s, 'proBillingNotice', {'buyLater': tr(s, 'buyLater')})),
         ),
       ),
     ]),
@@ -2970,13 +2944,12 @@ class AboutPage extends StatelessWidget {
       const SizedBox(height: 50),
       Icon(Icons.hub_rounded, size: 88, color: Theme.of(context).colorScheme.primary),
       const SizedBox(height: 20),
-      const Center(child: Text('FTP & FTPS Server · 0.1.0')),
+      Center(child: Text('${tr(s, 'app')} · 0.1.0')),
       const SizedBox(height: 8),
-      const Center(child: Text('Flutter UI • Native Java FTP service • Android 7+')),
+      Center(child: Text(tr(s, 'aboutTechStack'))),
       const SizedBox(height: 22),
-      const Text(
-        'Standard FTP is not encrypted. Explicit FTPS includes a built-in certificate or supports your own PKCS#12 certificate. '
-        'This app must be tested on Android devices before production release.',
+      Text(
+        tr(s, 'aboutDisclaimer'),
         textAlign: TextAlign.center,
       ),
     ]),
@@ -3068,7 +3041,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
     }
     s.profileLoaded();
     await s.checkPersistedAccess();
-    if (mounted) notice(context, 'Loaded profile: $name');
+    if (mounted) notice(context, trf(s, 'loadedProfile', {'name': name}));
   }
 
   @override
@@ -3105,12 +3078,12 @@ class _ProfilesPageState extends State<ProfilesPage> {
                                     name,
                                     style: const TextStyle(fontWeight: FontWeight.w600),
                                   ),
-                                  subtitle: const Text('Password not included'),
+                                  subtitle: Text(tr(s, 'passwordNotIncluded')),
                                   onTap: () => load(name),
                                   trailing: IconButton(
                                     icon: const Icon(Icons.delete_outline),
                                     onPressed: () async {
-                                      if (await confirm(context, 'Delete $name?', s)) {
+                                      if (await confirm(context, trf(s, 'confirmDeleteName', {'name': name}), s)) {
                                         profiles.remove(name);
                                         await persist();
                                       }
@@ -3131,7 +3104,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                   icon: const Icon(Icons.save_outlined),
                   label: Text(tr(s, 'save')),
                   onPressed: () async {
-                    final name = await askText(context, s, 'Profile name');
+                    final name = await askText(context, s, tr(s, 'profileName'));
                     if (name == null || name.isEmpty) return;
                     profiles[name] = snapshot();
                     await persist();
@@ -3159,7 +3132,7 @@ class _ExtraUsersPageState extends State<ExtraUsersPage> {
   Future<void> add() async {
     final s = widget.state;
     if (s.extraUsers.length >= 10) {
-      notice(context, 'Maximum 10 additional users');
+      notice(context, tr(s, 'maxExtraUsers'));
       return;
     }
     final username = await askText(context, s, tr(s, 'user'));
@@ -3168,7 +3141,7 @@ class _ExtraUsersPageState extends State<ExtraUsersPage> {
         username == 'anonymous' ||
         username == s.username ||
         s.extraUsers.any((u) => u['username'] == username)) {
-      if (mounted) notice(context, 'Please choose a unique username');
+      if (mounted) notice(context, tr(s, 'chooseUniqueUsername'));
       return;
     }
     if (!mounted) return;
@@ -3218,11 +3191,11 @@ class _ExtraUsersPageState extends State<ExtraUsersPage> {
                   account['username'].toString(),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                subtitle: const Text('Individual FTP permissions · Password stored securely'),
+                subtitle: Text(tr(s, 'extraUserSubtitle')),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () async {
-                    if (await confirm(context, 'Remove ${account['username']}?', s)) {
+                    if (await confirm(context, trf(s, 'confirmRemoveName', {'name': account['username']}), s)) {
                       s.extraUsers.remove(account);
                       await s.saveExtraUsers();
                       if (mounted) setState(() {});
@@ -3259,7 +3232,7 @@ class _ExtraUsersPageState extends State<ExtraUsersPage> {
             ),
           ),
         ),
-        const Padding(padding: EdgeInsets.all(12), child: Text('Changes require server restart.')),
+        Padding(padding: const EdgeInsets.all(12), child: Text(tr(s, 'changesRequireRestart'))),
       ]),
     );
   }
@@ -3305,7 +3278,7 @@ class _IpRulesPageState extends State<IpRulesPage> {
     final entry = controller.text.trim();
     if (entry.isEmpty) return;
     if (rules.contains(entry)) {
-      notice(context, 'Already in list');
+      notice(context, tr(widget.s, 'alreadyInList'));
       return;
     }
     try {
@@ -3315,7 +3288,7 @@ class _IpRulesPageState extends State<IpRulesPage> {
       controller.clear();
       if (mounted) setState(() {});
     } catch (e) {
-      if (mounted) notice(context, 'Invalid IP or subnet (e.g. 192.168.1.5 or 192.168.1.0/24)');
+      if (mounted) notice(context, tr(widget.s, 'invalidIpOrSubnet'));
     }
   }
 
@@ -3343,7 +3316,7 @@ class _IpRulesPageState extends State<IpRulesPage> {
             Expanded(
               child: TextField(
                 controller: controller,
-                decoration: const InputDecoration(hintText: '192.168.1.50 or 192.168.1.0/24'),
+                decoration: InputDecoration(hintText: tr(s, 'ipRuleHint')),
                 onSubmitted: (_) => _add(),
               ),
             ),
@@ -3351,7 +3324,7 @@ class _IpRulesPageState extends State<IpRulesPage> {
             FilledButton.icon(
               onPressed: _add,
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Add'),
+              label: Text(tr(s, 'add')),
             ),
           ],
         ),
