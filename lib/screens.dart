@@ -31,9 +31,137 @@ String moment(AppState s, int timestamp) {
   }
 }
 
-void notice(BuildContext context, String message) {
+void notice(
+  BuildContext context,
+  String message, {
+  IconData icon = Icons.info_outline_rounded,
+  String? actionLabel,
+  VoidCallback? onAction,
+}) {
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.clearSnackBars();
+
+  final colors = Theme.of(context).colorScheme;
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+
+  final accent = colors.primary;
+  final bg = isDark ? const Color(0xFF1E2533) : const Color(0xFF0F172A);
+
+  messenger.showSnackBar(
+    SnackBar(
+      duration: const Duration(seconds: 4),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+      padding: EdgeInsets.zero,
+      content: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: accent.withValues(alpha: 0.35),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.25),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+            BoxShadow(
+              color: accent.withValues(alpha: 0.15),
+              blurRadius: 12,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: accent.withValues(alpha: 0.3)),
+              ),
+              child: Icon(icon, color: accent, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.25,
+                ),
+              ),
+            ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(width: 10),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () {
+                    messenger.hideCurrentSnackBar();
+                    onAction();
+                  },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: accent,
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: [
+                        BoxShadow(
+                          color: accent.withValues(alpha: 0.35),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      actionLabel,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ] else ...[
+              const SizedBox(width: 8),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => messenger.hideCurrentSnackBar(),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: Colors.white.withValues(alpha: 0.7),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 Widget iconBadge(
@@ -69,44 +197,146 @@ Widget editBadge(BuildContext context) {
   );
 }
 
-Widget proBadge(BuildContext context) {
+Widget proBadge(BuildContext context, [AppState? s]) {
   if (isAppActive) return const SizedBox.shrink();
+  final colors = Theme.of(context).colorScheme;
+  final label = s != null ? tr(s, 'proTag') : '(pro feature)';
   return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+      color: colors.surfaceContainerHigh.withValues(alpha: 0.6),
+      borderRadius: BorderRadius.circular(6),
+      border: Border.all(
+        color: colors.outlineVariant.withValues(alpha: 0.4),
+        width: 0.8,
       ),
-      borderRadius: BorderRadius.circular(12),
-      boxShadow: [
-        BoxShadow(
-          color: const Color(0xFFF59E0B).withValues(alpha: 0.28),
-          blurRadius: 6,
-          offset: const Offset(0, 2),
-        ),
-      ],
     ),
-    child: const Text(
-      'PRO',
+    child: Text(
+      label,
       style: TextStyle(
-        color: Colors.white,
-        fontSize: 10,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 0.6,
+        color: colors.onSurfaceVariant.withValues(alpha: 0.65),
+        fontSize: 11,
+        fontWeight: FontWeight.w500,
+        fontStyle: FontStyle.italic,
       ),
     ),
   );
 }
 
 void showProRequired(BuildContext context, AppState s) {
-  ScaffoldMessenger.of(context).showSnackBar(
+  if (!context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.clearSnackBars();
+
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  const gold = Color(0xFFF59E0B);
+  const goldDark = Color(0xFFD97706);
+  final bg = isDark ? const Color(0xFF1E2533) : const Color(0xFF0F172A);
+
+  messenger.showSnackBar(
     SnackBar(
-      content: Text(tr(s, 'proFeature')),
-      action: SnackBarAction(
-        label: tr(s, 'pro'),
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProPage(s))),
+      duration: const Duration(seconds: 4),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+      padding: EdgeInsets.zero,
+      content: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: gold.withValues(alpha: 0.4),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.25),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+            BoxShadow(
+              color: gold.withValues(alpha: 0.18),
+              blurRadius: 12,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [gold.withValues(alpha: 0.25), goldDark.withValues(alpha: 0.15)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: gold.withValues(alpha: 0.4)),
+              ),
+              child: const Icon(Icons.workspace_premium_rounded, color: gold, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                tr(s, 'proFeature'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.25,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () {
+                  messenger.hideCurrentSnackBar();
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => ProPage(s)));
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(
+                        color: gold.withValues(alpha: 0.35),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        tr(s, 'pro'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 14),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -544,18 +774,35 @@ class _SetupPageState extends State<SetupPage> {
               style: Theme.of(context).textTheme.labelLarge,
             ),
           ),
-          ...s.shares.map(
-            (e) => ListTile(
-              title: Text(e.name),
-              trailing: IconButton(
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () async {
-                  await s.removeShare(e.uri);
-                  if (mounted) setState(() {});
-                },
+          ...s.shares.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final e = entry.value;
+            final isLast = idx == s.shares.length - 1;
+            return Container(
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: isLast
+                      ? BorderSide.none
+                      : BorderSide(color: colors.outlineVariant.withValues(alpha: 0.5)),
+                ),
               ),
-            ),
-          ),
+              child: ListTile(
+                leading: Icon(
+                  e.tree ? Icons.folder_outlined : Icons.insert_drive_file_outlined,
+                  color: colors.primary,
+                ),
+                title: Text(e.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(e.tree ? tr(s, 'folder') : tr(s, 'file')),
+                trailing: IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () async {
+                    await s.removeShare(e.uri);
+                    if (mounted) setState(() {});
+                  },
+                ),
+              ),
+            );
+          }),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
             child: Wrap(
@@ -1401,6 +1648,7 @@ class _ServerPageState extends State<ServerPage> {
   @override
   Widget build(BuildContext context) {
     final s = widget.s;
+    final colors = Theme.of(context).colorScheme;
     const brightGreen = Color(0xFF22C55E);
     return pageList([
       section(context, tr(s, 'networkAndPorts'), [
@@ -1440,11 +1688,13 @@ class _ServerPageState extends State<ServerPage> {
       section(context, tr(s, 'authentication'), [
         ListTile(
           title: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
+              Flexible(
                 child: Text(tr(s, 'user'), style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
-              proBadge(context),
+              const SizedBox(width: 6),
+              proBadge(context, s),
             ],
           ),
           subtitle: Text(s.username),
@@ -1459,11 +1709,13 @@ class _ServerPageState extends State<ServerPage> {
         ),
         ListTile(
           title: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
+              Flexible(
                 child: Text(tr(s, 'password'), style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
-              proBadge(context),
+              const SizedBox(width: 6),
+              proBadge(context, s),
             ],
           ),
           subtitle: Text(s.isPro ? '••••••••' : AppState.defaultPassword),
@@ -1587,14 +1839,16 @@ class _ServerPageState extends State<ServerPage> {
         ),
         ListTile(
           title: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
+              Flexible(
                 child: Text(
                   tr(s, 'extraUsers'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
-              proBadge(context),
+              const SizedBox(width: 6),
+              proBadge(context, s),
             ],
           ),
           subtitle: Text(trf(s, 'accountsCount', {'count': s.extraUsers.length})),
@@ -1663,56 +1917,101 @@ class _ServerPageState extends State<ServerPage> {
         tr(s, 'share'),
         [
           if (s.shares.isEmpty) ListTile(title: Text(tr(s, 'noShares'))),
-          ...s.shares.map((e) {
+          ...s.shares.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final e = entry.value;
+            final isLast = idx == s.shares.length - 1;
             final checked = selectedShareUris.contains(e.uri);
-            return ListTile(
-              leading: selectingShares
-                  ? Checkbox(
-                      value: checked,
-                      onChanged: (v) {
+            final isSelected = selectingShares && checked;
+            return Container(
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: isLast
+                      ? BorderSide.none
+                      : BorderSide(
+                          color: isSelected
+                              ? colors.primary.withValues(alpha: 0.4)
+                              : colors.outlineVariant.withValues(alpha: 0.5),
+                        ),
+                ),
+              ),
+              child: Material(
+                color: isSelected ? colors.primaryContainer.withValues(alpha: 0.35) : Colors.transparent,
+                child: ListTile(
+                leading: selectingShares
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Checkbox(
+                            value: checked,
+                            onChanged: (v) {
+                              setState(() {
+                                if (v == true) {
+                                  selectedShareUris.add(e.uri);
+                                } else {
+                                  selectedShareUris.remove(e.uri);
+                                }
+                              });
+                            },
+                          ),
+                          Icon(
+                            e.tree ? Icons.folder_outlined : Icons.insert_drive_file_outlined,
+                            color: isSelected ? colors.primary : colors.onSurfaceVariant,
+                          ),
+                        ],
+                      )
+                    : Icon(
+                        e.tree ? Icons.folder_outlined : Icons.insert_drive_file_outlined,
+                        color: colors.primary,
+                      ),
+                title: Text(
+                  e.name,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: isSelected ? colors.primary : null,
+                  ),
+                ),
+                subtitle: Text(
+                  e.tree ? tr(s, 'folder') : tr(s, 'file'),
+                  style: TextStyle(
+                    color: isSelected
+                        ? colors.primary.withValues(alpha: 0.8)
+                        : colors.onSurfaceVariant,
+                  ),
+                ),
+                onLongPress: () {
+                  setState(() {
+                    selectingShares = true;
+                    selectedShareUris.add(e.uri);
+                  });
+                },
+                onTap: selectingShares
+                    ? () {
                         setState(() {
-                          if (v == true) {
-                            selectedShareUris.add(e.uri);
-                          } else {
+                          if (checked) {
                             selectedShareUris.remove(e.uri);
+                          } else {
+                            selectedShareUris.add(e.uri);
                           }
                         });
-                      },
-                    )
-                  : null,
-              title: Text(e.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(e.tree ? tr(s, 'folder') : tr(s, 'file')),
-              onLongPress: () {
-                setState(() {
-                  selectingShares = true;
-                  selectedShareUris.add(e.uri);
-                });
-              },
-              onTap: selectingShares
-                  ? () {
-                      setState(() {
-                        if (checked) {
-                          selectedShareUris.remove(e.uri);
-                        } else {
-                          selectedShareUris.add(e.uri);
-                        }
-                      });
-                    }
-                  : null,
-              trailing: selectingShares
-                  ? null
-                  : IconButton(
-                      tooltip: tr(s, 'remove'),
-                      icon: const Icon(Icons.remove_circle_outline),
-                      onPressed: () async {
-                        if (await confirm(
-                          context,
-                          trf(s, 'confirmRemoveShare', {'name': e.name}),
-                          s,
-                        ))
-                          await s.removeShare(e.uri);
-                      },
-                    ),
+                      }
+                    : null,
+                trailing: selectingShares
+                    ? null
+                    : IconButton(
+                        tooltip: tr(s, 'remove'),
+                        icon: const Icon(Icons.remove_circle_outline),
+                        onPressed: () async {
+                          if (await confirm(
+                            context,
+                            trf(s, 'confirmRemoveShare', {'name': e.name}),
+                            s,
+                          ))
+                            await s.removeShare(e.uri);
+                        },
+                      ),
+                ),
+              ),
             );
           }),
           Padding(
@@ -1812,14 +2111,18 @@ class _ServerPageState extends State<ServerPage> {
           final locked = !isBasic && !s.isPro;
           return SwitchListTile(
             title: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
+                Flexible(
                   child: Text(
                     tr(s, 'op_$name'),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
-                if (!isBasic) proBadge(context),
+                if (!isBasic) ...[
+                  const SizedBox(width: 6),
+                  proBadge(context, s),
+                ],
               ],
             ),
             value: s.effectiveOperationAllowed(name),
@@ -1844,14 +2147,16 @@ class _ServerPageState extends State<ServerPage> {
       section(context, tr(s, 'advanced'), [
         ListTile(
           title: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
+              Flexible(
                 child: Text(
                   tr(s, 'allowedCidrs'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
-              proBadge(context),
+              const SizedBox(width: 6),
+              proBadge(context, s),
             ],
           ),
           subtitle: Text(s.allowCidrs.isEmpty ? tr(s, 'allLocalClients') : s.allowCidrs),
@@ -1906,14 +2211,16 @@ class _ServerPageState extends State<ServerPage> {
         ),
         ListTile(
           title: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
+              Flexible(
                 child: Text(
                   tr(s, 'overwrite'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
-              proBadge(context),
+              const SizedBox(width: 6),
+              proBadge(context, s),
             ],
           ),
           trailing: s.isPro
@@ -1962,14 +2269,18 @@ class AnonymousPermissionsPage extends StatelessWidget {
               final locked = !isBasic && !s.isPro;
               return SwitchListTile(
                 title: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
+                    Flexible(
                       child: Text(
                         tr(s, 'op_$name'),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
-                    if (!isBasic) proBadge(context),
+                    if (!isBasic) ...[
+                      const SizedBox(width: 6),
+                      proBadge(context, s),
+                    ],
                   ],
                 ),
                 value: s.effectiveAnonymousOperationAllowed(name),
@@ -2297,7 +2608,7 @@ class _LogsPageState extends State<LogsPage> {
             items: ['', 'ok', 'error', 'denied', 'info']
                 .map(
                   (v) =>
-                      DropdownMenuItem(value: v, child: Text(v.isEmpty ? tr(s, 'allStatuses') : v)),
+                      DropdownMenuItem(value: v, child: Text(v.isEmpty ? tr(s, 'allStatuses') : tr(s, 'status_$v'))),
                 )
                 .toList(),
             onChanged: (v) {
@@ -2509,11 +2820,11 @@ class SettingsPage extends StatelessWidget {
           title: Text(tr(s, 'language'), style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: DropdownButton<String>(
             value: s.language,
-            items: const [
-              DropdownMenuItem(value: 'en', child: Text('English')),
-              DropdownMenuItem(value: 'az', child: Text('Azərbaycan')),
-              DropdownMenuItem(value: 'tr', child: Text('Türkçe')),
-              DropdownMenuItem(value: 'ru', child: Text('Русский')),
+            items: [
+              DropdownMenuItem(value: 'en', child: Text(tr(s, 'lang_en'))),
+              DropdownMenuItem(value: 'az', child: Text(tr(s, 'lang_az'))),
+              DropdownMenuItem(value: 'tr', child: Text(tr(s, 'lang_tr'))),
+              DropdownMenuItem(value: 'ru', child: Text(tr(s, 'lang_ru'))),
             ],
             onChanged: (v) {
               if (v != null) s.saveString('language', v);
