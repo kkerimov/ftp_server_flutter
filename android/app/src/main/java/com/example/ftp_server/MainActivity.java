@@ -29,6 +29,14 @@ public class MainActivity extends FlutterActivity {
     private String exportContent;
 
     @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        try {
+            ScheduleReceiver.restore(this);
+        } catch (Exception ignored) {}
+    }
+
+    @Override
     public void configureFlutterEngine(FlutterEngine engine) {
         super.configureFlutterEngine(engine);
         new EventChannel(engine.getDartExecutor().getBinaryMessenger(), EVENTS).setStreamHandler(new EventChannel.StreamHandler() {

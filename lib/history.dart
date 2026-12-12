@@ -317,16 +317,28 @@ class _LogsPageState extends State<LogsPage> {
               reload();
             },
           ),
-          SizedBox(
-            width: 165,
-            child: TextField(
-              decoration: InputDecoration(hintText: tr(s, 'eventType'), isDense: true),
-              onSubmitted: (v) {
-                eventType = v.trim();
+          DropdownButton<String>(
+            value: eventType,
+            items: [
+              '',
+              '100', '101', '102', '103', '104', '105',
+              '200', '201', '202', '203', '204', '205',
+              '300', '301', '302', '303', '304',
+            ]
+                .map(
+                  (v) => DropdownMenuItem(
+                    value: v,
+                    child: Text(v.isEmpty ? tr(s, 'allEventTypes') : formatLogType(s, v)),
+                  ),
+                )
+                .toList(),
+            onChanged: (v) {
+              setState(() {
+                eventType = v ?? '';
                 offset = 0;
                 reload();
-              },
-            ),
+              });
+            },
           ),
           OutlinedButton.icon(
             icon: const Icon(Icons.file_download_outlined, size: 18),
