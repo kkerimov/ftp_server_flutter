@@ -145,7 +145,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   int get passiveTo => preferences.getInt('passiveTo') ?? 30100;
 
-  int get maxClients => (preferences.getInt('maxClients') ?? 5).clamp(1, 20);
+  int get maxClients => (preferences.getInt('maxClients') ?? 2).clamp(1, 20);
 
   int get retention => preferences.getInt('retention') ?? 30;
 

@@ -40,7 +40,7 @@ public final class FtpService extends Service {
                 String ip = ipAddress();
                 if (!ip.equals(lastIp)) {
                     lastIp = ip;
-                    server.db.log("network_changed", null, null, null, "info", "IP changed");
+                    server.db.log(DbHelper.LOG_NETWORK_CHANGED, null, null, null, "info", "IP changed");
                     broadcast();
                 }
                 main.postDelayed(this, 10000);
@@ -217,7 +217,7 @@ public final class FtpService extends Service {
         } catch (Exception e) {
             starting = false;
             setRunningState(false);
-            db.log("server_error", null, null, null, "error", e.getMessage());
+            db.log(DbHelper.LOG_SERVER_ERROR, null, null, null, "error", e.getMessage());
             NativeEvents.send(Map.of("type", "error", "message", e.getMessage() == null ? "Startup failed" : e.getMessage()));
             stopSelf();
             return START_NOT_STICKY;

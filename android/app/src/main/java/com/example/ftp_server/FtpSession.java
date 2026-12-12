@@ -111,7 +111,7 @@ final class FtpSession implements Runnable, AutoCloseable {
     @Override
     public void run() {
         server.db.startSession(id, ip(), control.getPort());
-        server.db.log("client_connected", ip(), null, null, "ok", "Connected");
+        server.db.log(DbHelper.LOG_CLIENT_CONNECTED, ip(), null, null, "ok", "Connected");
         try {
             reply(220, "Server ready" + (server.config.ftps ? " - explicit TLS required" : " - plaintext FTP"));
             String line;
@@ -125,16 +125,16 @@ final class FtpSession implements Runnable, AutoCloseable {
                 } catch (IOException e) {
                     throw e;
                 } catch (Exception e) {
-                    server.db.log("command_rejected", ip(), user, null, "error", cmd + ": " + e.getMessage());
+                    server.db.log(DbHelper.LOG_COMMAND_REJECTED, ip(), user, null, "error", cmd + ": " + e.getMessage());
                     reply(550, "Operation failed: " + safeMessage(e.getMessage()));
                 }
             }
         } catch (Exception e) {
-            if (!closed) server.db.log("client_error", ip(), user, null, "error", e.getClass().getSimpleName());
+            if (!closed) server.db.log(DbHelper.LOG_CLIENT_ERROR, ip(), user, null, "error", e.getClass().getSimpleName());
         } finally {
             close();
             server.db.endSession(id, uploaded, downloaded);
-            server.db.log("client_disconnected", ip(), user, null, "ok", "Disconnected");
+            server.db.log(DbHelper.LOG_CLIENT_DISCONNECTED, ip(), user, null, "ok", "Disconnected");
         }
     }
 
@@ -288,45 +288,64 @@ final class FtpSession implements Runnable, AutoCloseable {
     }
 
     private void operation(String command, String arg) throws Exception {
-        if (!can(command.equals("rnfr") || command.equals("rnto") ? "rename" : command)) {
+        String permAction = command.equals("rnfr") || command.equals("rnto") ? "rename" : command;
+        int logCode = DbHelper.LOG_RENAME;
+        switch (command) {
+            case "delete": logCode = DbHelper.LOG_DELETE; break;
+            case "rmdir": logCode = DbHelper.LOG_RMDIR; break;
+            case "mkdir": logCode = DbHelper.LOG_MKDIR; break;
+            case "rnfr":
+            case "rnto": logCode = DbHelper.LOG_RENAME; break;
+        }
+        String path = arg;
+        try {
+            path = server.fs.normalize(cwd, arg);
+        } catch (Exception ignored) {}
+
+        if (!can(permAction)) {
+            server.db.log(logCode, ip(), user, path, "denied", "Operation denied (" + command + ")");
             reply(550, "Operation denied");
             return;
         }
-        String path = server.fs.normalize(cwd, arg);
+
         String logMsg = path;
-        String logCmd = command;
-        switch (command) {
-            case "delete":
-                server.fs.delete(path, false);
-                logMsg = "Deleted file: " + path;
-                break;
-            case "rmdir":
-                server.fs.delete(path, true);
-                logMsg = "Removed folder: " + path;
-                break;
-            case "mkdir":
-                server.fs.mkdir(path);
-                logMsg = "Created folder: " + path;
-                break;
-            case "rnfr":
-                server.fs.resolve(path);
-                renameFrom = path;
-                reply(350, "Rename target accepted");
-                return;
-            case "rnto":
-                if (renameFrom == null) {
-                    reply(503, "RNFR required");
+        try {
+            switch (command) {
+                case "delete":
+                    server.fs.delete(path, false);
+                    logMsg = "Deleted file: " + path;
+                    break;
+                case "rmdir":
+                    server.fs.delete(path, true);
+                    logMsg = "Removed folder: " + path;
+                    break;
+                case "mkdir":
+                    server.fs.mkdir(path);
+                    logMsg = "Created folder: " + path;
+                    break;
+                case "rnfr":
+                    server.fs.resolve(path);
+                    renameFrom = path;
+                    reply(350, "Rename target accepted");
                     return;
-                }
-                String oldPath = renameFrom;
-                server.fs.rename(renameFrom, path);
-                renameFrom = null;
-                logCmd = "rename";
-                logMsg = "Renamed " + oldPath + " -> " + path;
-                break;
+                case "rnto":
+                    if (renameFrom == null) {
+                        server.db.log(logCode, ip(), user, path, "failed", "RNFR required");
+                        reply(503, "RNFR required");
+                        return;
+                    }
+                    String oldPath = renameFrom;
+                    server.fs.rename(renameFrom, path);
+                    renameFrom = null;
+                    logMsg = "Renamed " + oldPath + " -> " + path;
+                    break;
+            }
+            server.db.log(logCode, ip(), user, path, "ok", logMsg);
+            reply(250, "Operation completed");
+        } catch (Exception e) {
+            server.db.log(logCode, ip(), user, path, "failed", "Operation failed: " + safeMessage(e.getMessage()));
+            reply(550, "Operation failed: " + safeMessage(e.getMessage()));
         }
-        server.db.log(logCmd, ip(), user, path, "ok", logMsg);
-        reply(250, "Operation completed");
     }
 
     private void authTls(String arg) throws Exception {
@@ -362,7 +381,7 @@ final class FtpSession implements Runnable, AutoCloseable {
                 (extra != null && MessageDigest.isEqual(pass.getBytes(StandardCharsets.UTF_8), extra.password.getBytes(StandardCharsets.UTF_8)));
         if (!correct) {
             server.failed(ip());
-            server.db.log("login_failed", ip(), attemptedUser, null, "denied",
+            server.db.log(DbHelper.LOG_LOGIN_FAILED, ip(), attemptedUser, null, "denied",
                     "Invalid login from " + ip() + " · user: " + safeMessage(attemptedUser) + " · pass: " + safeMessage(pass));
             reply(530, "Login incorrect");
             return;
@@ -372,7 +391,7 @@ final class FtpSession implements Runnable, AutoCloseable {
         user = guest ? "anonymous" : attemptedUser;
         account = guest ? null : extra;
         server.db.auth(id, user);
-        server.db.log("login_success", ip(), user, null, "ok", "Authenticated");
+        server.db.log(DbHelper.LOG_LOGIN_SUCCESS, ip(), user, null, "ok", "Authenticated");
         reply(230, "Login successful");
         server.changed();
     }
@@ -394,11 +413,15 @@ final class FtpSession implements Runnable, AutoCloseable {
     }
 
     private void changeDir(String path) throws Exception {
+        String target = path;
+        try {
+            target = server.fs.normalize(cwd, path);
+        } catch (Exception ignored) {}
         if (!can("cwd")) {
+            server.db.log(DbHelper.LOG_COMMAND_REJECTED, ip(), user, target, "denied", "Directory navigation disabled");
             reply(550, "Directory navigation disabled");
             return;
         }
-        String target = server.fs.normalize(cwd, path);
         if (guestPrivate(target)) {
             reply(550, "Folder not available");
             return;
@@ -442,6 +465,7 @@ final class FtpSession implements Runnable, AutoCloseable {
 
     private void rest(String arg) throws Exception {
         if (!can("resume")) {
+            server.db.log(DbHelper.LOG_COMMAND_REJECTED, ip(), user, null, "denied", "Resume not permitted");
             reply(550, "Resume not permitted");
             return;
         }
@@ -556,14 +580,18 @@ final class FtpSession implements Runnable, AutoCloseable {
     }
 
     private void listing(String mode, String arg) throws Exception {
-        if (!can("list")) {
-            reply(550, "Listing disabled");
-            return;
-        }
         String request = arg.isBlank() ? cwd : arg;
         // Many FTP clients send LIST -al; do not parse it as a file path.
         if (request.startsWith("-")) request = cwd;
-        String path = server.fs.normalize(cwd, request);
+        String path = request;
+        try {
+            path = server.fs.normalize(cwd, request);
+        } catch (Exception ignored) {}
+        if (!can("list")) {
+            server.db.log(DbHelper.LOG_COMMAND_REJECTED, ip(), user, path, "denied", "Listing disabled");
+            reply(550, "Listing disabled");
+            return;
+        }
         if (guestPrivate(path)) {
             reply(550, "Directory not available");
             return;
@@ -619,11 +647,15 @@ final class FtpSession implements Runnable, AutoCloseable {
     }
 
     private void retrieve(String path) throws Exception {
+        String full = path;
+        try {
+            full = server.fs.normalize(cwd, path);
+        } catch (Exception ignored) {}
         if (!can("download")) {
+            server.db.log(DbHelper.LOG_DOWNLOAD, ip(), user, full, "denied", "Download denied");
             reply(550, "Download denied");
             return;
         }
-        String full = server.fs.normalize(cwd, path);
         if (guestPrivate(full)) {
             reply(550, "File not available");
             return;
@@ -676,7 +708,7 @@ final class FtpSession implements Runnable, AutoCloseable {
             reply(426, "Transfer interrupted");
         } finally {
             server.db.transfer(id, full, "download", count, outcome);
-            server.db.log("download", ip(), user, full, outcome, "Downloaded " + full + " (" + count + " bytes)");
+            server.db.log(DbHelper.LOG_DOWNLOAD, ip(), user, full, outcome, "Downloaded " + full + " (" + count + " bytes)");
             transferFile = "";
             transferEvent(true);
             server.transfers.release();
@@ -693,11 +725,15 @@ final class FtpSession implements Runnable, AutoCloseable {
     }
 
     private void store(String path) throws Exception {
+        String full = path;
+        try {
+            full = server.fs.normalize(cwd, path);
+        } catch (Exception ignored) {}
         if (!can("upload")) {
+            server.db.log(DbHelper.LOG_UPLOAD, ip(), user, full, "denied", "Upload denied");
             reply(550, "Upload denied");
             return;
         }
-        String full = server.fs.normalize(cwd, path);
         // If client is in root (or shared only files and hasn't entered a folder), store in shadow Upload folder.
         if (full.lastIndexOf('/') == 0 && server.config.uploadFolder == null) {
             reply(550, "Upload folder not configured");
@@ -750,7 +786,7 @@ final class FtpSession implements Runnable, AutoCloseable {
             reply(426, "Upload failed: " + safeMessage(e.getMessage()));
         } finally {
             server.db.transfer(id, full, "upload", count, outcome);
-            server.db.log("upload", ip(), user, full, outcome, "Uploaded " + full + " (" + count + " bytes)");
+            server.db.log(DbHelper.LOG_UPLOAD, ip(), user, full, outcome, "Uploaded " + full + " (" + count + " bytes)");
             transferFile = "";
             transferEvent(true);
             server.transfers.release();

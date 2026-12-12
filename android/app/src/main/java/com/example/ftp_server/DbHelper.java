@@ -10,6 +10,26 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 final class DbHelper extends SQLiteOpenHelper {
+    public static final int LOG_CLIENT_CONNECTED = 100;
+    public static final int LOG_LOGIN_SUCCESS = 101;
+    public static final int LOG_LOGIN_FAILED = 102;
+    public static final int LOG_CLIENT_DISCONNECTED = 103;
+    public static final int LOG_CLIENT_ERROR = 104;
+    public static final int LOG_COMMAND_REJECTED = 105;
+
+    public static final int LOG_DOWNLOAD = 200;
+    public static final int LOG_UPLOAD = 201;
+    public static final int LOG_DELETE = 202;
+    public static final int LOG_RMDIR = 203;
+    public static final int LOG_MKDIR = 204;
+    public static final int LOG_RENAME = 205;
+
+    public static final int LOG_SERVER_STARTED = 300;
+    public static final int LOG_SERVER_STOPPED = 301;
+    public static final int LOG_SERVER_ERROR = 302;
+    public static final int LOG_CONNECTION_REJECTED = 303;
+    public static final int LOG_NETWORK_CHANGED = 304;
+
     DbHelper(Context ctx) {
         super(ctx, "ftp_activity.db", null, 1);
     }
@@ -45,6 +65,10 @@ final class DbHelper extends SQLiteOpenHelper {
         v.put("result", result);
         v.put("message", message);
         getWritableDatabase().insert("logs", null, v);
+    }
+
+    synchronized void log(int type, String ip, String user, String path, String result, String message) {
+        log(String.valueOf(type), ip, user, path, result, message);
     }
 
     synchronized void startSession(String id, String ip, int port) {
@@ -88,6 +112,9 @@ final class DbHelper extends SQLiteOpenHelper {
     synchronized JSONArray queryFiltered(String table, int limit, int offset, String search, String eventType, String status, long from, long to) throws Exception {
         if (!table.equals("logs") && !table.equals("sessions") && !table.equals("transfers"))
             throw new IllegalArgumentException("Bad table");
+        if (table.equals("sessions")) {
+            closeAllActiveSessions();
+        }
         limit = Math.min(200, Math.max(1, limit));
         offset = Math.max(0, offset);
         java.util.ArrayList<String> conditions = new java.util.ArrayList<>();
@@ -174,6 +201,12 @@ final class DbHelper extends SQLiteOpenHelper {
 
     synchronized void clearLogs() {
         getWritableDatabase().delete("logs", null, null);
+    }
+
+    synchronized void closeAllActiveSessions() {
+        ContentValues v = new ContentValues();
+        v.put("ended", System.currentTimeMillis());
+        getWritableDatabase().update("sessions", v, "ended IS NULL", null);
     }
 
     synchronized void retention(int days) {

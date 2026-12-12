@@ -86,6 +86,7 @@ final class FtpServer implements AutoCloseable {
 
     synchronized void start() throws Exception {
         if (running) return;
+        db.closeAllActiveSessions();
         listener = new ServerSocket(config.port, 50);
         listener.setReuseAddress(true);
         running = true;
@@ -94,7 +95,7 @@ final class FtpServer implements AutoCloseable {
         sessionUploads.clear();
         acceptThread = new Thread(this::accept, "ftp-accept");
         acceptThread.start();
-        db.log("server_started", null, null, null, "ok", "Port " + config.port);
+        db.log(DbHelper.LOG_SERVER_STARTED, null, null, null, "ok", "Port " + config.port);
         changed.run();
     }
 
@@ -115,17 +116,17 @@ final class FtpServer implements AutoCloseable {
                 String ip = s.getInetAddress().getHostAddress();
                 if (!lanAddress(s.getInetAddress())) {
                     s.close();
-                    db.log("connection_rejected", ip, null, null, "denied", "Rejected non-local IP: " + ip);
+                    db.log(DbHelper.LOG_CONNECTION_REJECTED, ip, null, null, "denied", "Rejected non-local IP: " + ip);
                     continue;
                 }
                 if (IpRules.isBlocked(s.getInetAddress(), config.blockedCidrs)) {
                     s.close();
-                    db.log("connection_rejected", ip, null, null, "denied", "Blocked IP denied: " + ip);
+                    db.log(DbHelper.LOG_CONNECTION_REJECTED, ip, null, null, "denied", "Blocked IP denied: " + ip);
                     continue;
                 }
                 if (!IpRules.isAllowed(s.getInetAddress(), config.allowedCidrs)) {
                     s.close();
-                    db.log("connection_rejected", ip, null, null, "denied", "IP not in allowed list: " + ip);
+                    db.log(DbHelper.LOG_CONNECTION_REJECTED, ip, null, null, "denied", "IP not in allowed list: " + ip);
                     continue;
                 }
                 if (isBlocked(ip) || clients.size() >= config.maxClients) {
@@ -188,7 +189,7 @@ final class FtpServer implements AutoCloseable {
     }
 
     void error(String message) {
-        db.log("server_error", null, null, null, "error", message);
+        db.log(DbHelper.LOG_SERVER_ERROR, null, null, null, "error", message);
         event("error", Map.of("message", message));
     }
 
@@ -252,7 +253,8 @@ final class FtpServer implements AutoCloseable {
         }
         for (FtpSession s : clients.values()) s.close();
         worker.shutdownNow();
-        db.log("server_stopped", null, null, null, "ok", "Server stopped");
+        db.closeAllActiveSessions();
+        db.log(DbHelper.LOG_SERVER_STOPPED, null, null, null, "ok", "Server stopped");
         changed.run();
     }
 
