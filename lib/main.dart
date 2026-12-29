@@ -60,8 +60,21 @@ class _AppGateState extends State<AppGate> with SingleTickerProviderStateMixin {
     animation = AnimationController(vsync: this, duration: const Duration(milliseconds: 800))
       ..forward();
     Future<void>.delayed(const Duration(milliseconds: 950), () {
-      if (mounted) setState(() => splash = false);
+      if (!mounted) return;
+      setState(() => splash = false);
+      _promptNotificationOnFirstOpen();
     });
+  }
+
+  Future<void> _promptNotificationOnFirstOpen() async {
+    final s = widget.state;
+    if (s.notificationAutoPrompted) return;
+    await s.markNotificationAutoPrompted();
+    if (!s.notificationGranted) {
+      try {
+        await s.requestPermission('notification');
+      } catch (_) {}
+    }
   }
 
   @override

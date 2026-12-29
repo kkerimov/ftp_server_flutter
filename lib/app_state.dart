@@ -64,7 +64,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool accepted = false, setupComplete = false, locked = false, hasPin = false;
   bool ftpsStatus = false;
   int sdkInt = 0;
-  bool networkGranted = false, notificationGranted = false;
+  bool networkGranted = false, notificationGranted = false, notificationRejected = false;
   String ip = 'Unavailable', lastError = '';
   String? selectedIp;
   List<Map<String, String>> availableIps = [];
@@ -111,6 +111,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (!permissionNames.contains(name)) throw StateError('Unsupported FTP operation');
     await preferences.setBool('perm_$name', enabled);
     await syncWidgetConfig();
+    try {
+      await FtpNative.call<bool>('autoReconnect', {'enabled': autoReconnect});
+    } catch (_) {}
     notifyListeners();
   }
 
@@ -158,7 +161,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get download => operationAllowed('download');
 
-  String get overwrite => isPro ? (preferences.getString('overwrite') ?? 'reject') : 'reject';
 
   int get maxUploadMb => preferences.getInt('maxUploadMb') ?? 0;
 
@@ -171,6 +173,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   String get blockCidrs => preferences.getString('blockCidrs') ?? '';
 
   bool get autoStart => preferences.getBool('autoStart') ?? false;
+
+  bool get autoReconnect => preferences.getBool('autoReconnect') ?? false;
+
+  bool get notificationAutoPrompted => preferences.getBool('notificationAutoPrompted') ?? false;
 
   bool get ftps => preferences.getBool('ftps') ?? false;
 
@@ -207,6 +213,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     preferences = await SharedPreferences.getInstance();
     accepted = (preferences.getInt('privacyVersion') ?? 0) >= privacyVersion;
     setupComplete = preferences.getBool('setupComplete') ?? false;
+    notificationRejected = preferences.getBool('notificationRejected') ?? false;
     try {
       extraUsers = (jsonDecode(await secure.read(key: 'extraFtpUsers') ?? '[]') as List)
           .map((e) => Map<String, dynamic>.from(e as Map))
@@ -491,6 +498,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     sdkInt = (m?['sdkInt'] as num?)?.toInt() ?? 0;
     networkGranted = m?['network'] == true;
     notificationGranted = m?['notifications'] == true;
+    if (notificationGranted && notificationRejected) {
+      notificationRejected = false;
+      await preferences.setBool('notificationRejected', false);
+    }
     notifyListeners();
     return {'network': networkGranted, 'notifications': notificationGranted};
   }
@@ -501,8 +512,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           type == 'network' ? 'networkPermission' : 'notificationPermission',
         ) ??
         false;
+    if (type == 'notification') {
+      notificationRejected = !ok;
+      await preferences.setBool('notificationRejected', !ok);
+    }
     await permissions();
     return ok;
+  }
+
+  Future<void> markNotificationAutoPrompted() async {
+    await preferences.setBool('notificationAutoPrompted', true);
   }
 
   Future<Map<String, dynamic>> _buildServerConfig(String password) async => {
@@ -518,7 +537,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     'download': download,
     'shares': shares.map((e) => e.toJson()).toList(),
     'uploadFolder': uploadFolder?.toJson(),
-    'overwrite': effectiveOperationAllowed('overwrite') ? overwrite : 'reject',
+    'overwrite': effectiveOperationAllowed('overwrite') ? 'overwrite' : 'reject',
     'maxUploadBytes': maxUploadMb * 1024 * 1024,
     'uploadBytesPerSecond': uploadLimitKbps * 1024,
     'downloadBytesPerSecond': downloadLimitKbps * 1024,
@@ -669,6 +688,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setBootStart(bool enabled) async {
     await FtpNative.call<bool>('bootStart', {'enabled': enabled});
     await saveBool('autoStart', enabled);
+  }
+
+  Future<void> setAutoReconnect(bool enabled) async {
+    await FtpNative.call<bool>('autoReconnect', {'enabled': enabled});
+    await saveBool('autoReconnect', enabled);
   }
 
   Future<void> setRetention(int days) async {

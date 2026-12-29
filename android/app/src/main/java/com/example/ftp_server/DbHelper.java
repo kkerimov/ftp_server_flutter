@@ -49,10 +49,10 @@ final class DbHelper extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        db.execSQL("DROP TABLE IF EXISTS transfers");
-        db.execSQL("DROP TABLE IF EXISTS logs");
-        db.execSQL("DROP TABLE IF EXISTS sessions");
-        onCreate(db);
+        // Keep existing user data across DB upgrades.
+        // Add non-destructive schema updates (ALTER TABLE / CREATE TABLE IF NOT EXISTS)
+        // for each future version increment, e.g.:
+        // if (oldVersion < 2) { ... }
     }
 
     synchronized void log(String type, String ip, String user, String path, String result, String message) {

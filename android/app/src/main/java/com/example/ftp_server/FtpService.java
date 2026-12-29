@@ -5,10 +5,16 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -32,18 +38,27 @@ public final class FtpService extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private FtpServer server;
     private DbHelper db;
+    private static final String ACTION_WIFI_AP_STATE_CHANGED = "android.net.wifi.WIFI_AP_STATE_CHANGED";
     private String lastIp = "";
+    private String currentConfigJson = "";
+    private ConnectivityManager.NetworkCallback networkCallback;
+    private BroadcastReceiver networkReceiver;
+    private boolean networkLossCheckPending = false;
+    private final Runnable confirmNetworkLoss = new Runnable() {
+        @Override
+        public void run() {
+            networkLossCheckPending = false;
+            if (server != null && availableIpAddresses().isEmpty()) {
+                stopDueToNetworkLoss();
+            }
+        }
+    };
     private final Runnable networkMonitor = new Runnable() {
         @Override
         public void run() {
             if (server != null) {
-                String ip = ipAddress();
-                if (!ip.equals(lastIp)) {
-                    lastIp = ip;
-                    server.db.log(DbHelper.LOG_NETWORK_CHANGED, null, null, null, "info", "IP changed");
-                    broadcast();
-                }
-                main.postDelayed(this, 10000);
+                handleNetworkStateChange();
+                main.postDelayed(this, 2500);
             }
         }
     };
@@ -73,6 +88,11 @@ public final class FtpService extends Service {
 
     static void setStarting(boolean value) {
         starting = value;
+    }
+
+    static String currentConfig() {
+        FtpService i = instance;
+        return i != null ? i.currentConfigJson : null;
     }
 
     static Map<String, Object> snapshot() {
@@ -177,6 +197,9 @@ public final class FtpService extends Service {
         String action = intent != null ? intent.getAction() : "";
         if (ACTION_STOP.equals(action)) {
             starting = false;
+            ReconnectStore.resetFlag(this);
+            NetworkWatcher.stopWaiting();
+            unregisterNetworkListeners();
             setRunningState(false);
             if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
             else stopForeground(true);
@@ -199,7 +222,13 @@ public final class FtpService extends Service {
                 return START_REDELIVER_INTENT;
             }
             String json = intent.getStringExtra(CONFIG);
-            ServerConfig c = ServerConfig.parse(json == null ? "{}" : json);
+            currentConfigJson = json == null ? "{}" : json;
+            ReconnectStore.resetFlag(this);
+            NetworkWatcher.stopWaiting();
+            if (ReconnectStore.isEnabled(this)) {
+                ReconnectStore.saveConfig(this, currentConfigJson);
+            }
+            ServerConfig c = ServerConfig.parse(currentConfigJson);
             server = new FtpServer(this, c, db, this::broadcast);
             server.start();
             starting = false;
@@ -211,7 +240,8 @@ public final class FtpService extends Service {
                 }
             }, "ftp-cleanup").start();
             lastIp = ipAddress();
-            main.postDelayed(networkMonitor, 10000);
+            registerNetworkListeners();
+            main.postDelayed(networkMonitor, 2500);
             broadcast();
             refreshNotification();
         } catch (Exception e) {
@@ -257,10 +287,122 @@ public final class FtpService extends Service {
         FtpWidgetProvider.updateAll(this);
     }
 
+    private void handleNetworkStateChange() {
+        if (server == null) return;
+        java.util.List<Map<String, String>> ips = availableIpAddresses();
+        if (ips.isEmpty()) {
+            if (!networkLossCheckPending) {
+                networkLossCheckPending = true;
+                main.postDelayed(confirmNetworkLoss, 1500);
+            }
+            return;
+        }
+        if (networkLossCheckPending) {
+            networkLossCheckPending = false;
+            main.removeCallbacks(confirmNetworkLoss);
+        }
+        String ip = ips.get(0).get("ip");
+        if (ip != null && !ip.equals(lastIp)) {
+            lastIp = ip;
+            server.db.log(DbHelper.LOG_NETWORK_CHANGED, null, null, null, "info", "IP changed");
+            broadcast();
+        }
+    }
+
+    private void stopDueToNetworkLoss() {
+        if (server == null) return;
+        starting = false;
+        server.db.log(DbHelper.LOG_NETWORK_CHANGED, null, null, null, "info", "Network disconnected; stopping server");
+        if (ReconnectStore.isEnabled(this)) {
+            if (currentConfigJson != null && !currentConfigJson.isEmpty()) {
+                ReconnectStore.saveConfig(this, currentConfigJson);
+            }
+            ReconnectStore.setStoppedByNetworkLoss(this, true);
+            NetworkWatcher.startWaiting(this);
+        } else {
+            ReconnectStore.resetFlag(this);
+        }
+        unregisterNetworkListeners();
+        setRunningState(false);
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
+        else stopForeground(true);
+        stopSelf();
+        FtpWidgetProvider.updateAll(this);
+    }
+
+    private void registerNetworkListeners() {
+        unregisterNetworkListeners();
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm != null) {
+                NetworkRequest request = new NetworkRequest.Builder()
+                        .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                        .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+                        .build();
+                networkCallback = new ConnectivityManager.NetworkCallback() {
+                    @Override
+                    public void onLost(Network network) {
+                        main.post(() -> handleNetworkStateChange());
+                    }
+
+                    @Override
+                    public void onAvailable(Network network) {
+                        main.post(() -> handleNetworkStateChange());
+                    }
+
+                    @Override
+                    public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                        main.post(() -> handleNetworkStateChange());
+                    }
+                };
+                cm.registerNetworkCallback(request, networkCallback);
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            IntentFilter filter = new IntentFilter();
+            filter.addAction(ACTION_WIFI_AP_STATE_CHANGED);
+            filter.addAction(ConnectivityManager.CONNECTIVITY_ACTION);
+            networkReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    main.post(() -> handleNetworkStateChange());
+                }
+            };
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(networkReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(networkReceiver, filter);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void unregisterNetworkListeners() {
+        networkLossCheckPending = false;
+        main.removeCallbacks(confirmNetworkLoss);
+        if (networkCallback != null) {
+            try {
+                ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+                if (cm != null) cm.unregisterNetworkCallback(networkCallback);
+            } catch (Exception ignored) {
+            }
+            networkCallback = null;
+        }
+        if (networkReceiver != null) {
+            try {
+                unregisterReceiver(networkReceiver);
+            } catch (Exception ignored) {
+            }
+            networkReceiver = null;
+        }
+    }
+
     @Override
     public void onDestroy() {
         starting = false;
         main.removeCallbacks(networkMonitor);
+        unregisterNetworkListeners();
         setRunningState(false);
         if (server != null) {
             server.close();

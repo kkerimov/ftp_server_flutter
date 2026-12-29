@@ -34,6 +34,9 @@ public class MainActivity extends FlutterActivity {
         try {
             ScheduleReceiver.restore(this);
         } catch (Exception ignored) {}
+        if (ReconnectStore.isEnabled(this) && ReconnectStore.isStoppedByNetworkLoss(this) && !FtpService.isRunning()) {
+            NetworkWatcher.startWaiting(this);
+        }
     }
 
     @Override
@@ -61,6 +64,9 @@ public class MainActivity extends FlutterActivity {
                         if (config == null) throw new IllegalArgumentException("Missing settings");
                         // Validate before attempting a foreground service launch.
                         ServerConfig.parse(config);
+                        ReconnectStore.resetFlag(this);
+                        NetworkWatcher.stopWaiting();
+                        if (ReconnectStore.isEnabled(this)) ReconnectStore.saveConfig(this, config);
                         Intent i = new Intent(this, FtpService.class).setAction(FtpService.ACTION_START).putExtra(FtpService.CONFIG, config);
                         if (BootConfigStore.enabled(this) || BootConfigStore.scheduled(this)) BootConfigStore.save(this, config);
                         ContextCompat.startForegroundService(this, i);
@@ -68,6 +74,8 @@ public class MainActivity extends FlutterActivity {
                         break;
                     }
                     case "stopServer": {
+                        ReconnectStore.resetFlag(this);
+                        NetworkWatcher.stopWaiting();
                         Intent i = new Intent(this, FtpService.class).setAction(FtpService.ACTION_STOP);
                         startService(i);
                         result.success(true);
@@ -167,6 +175,20 @@ public class MainActivity extends FlutterActivity {
                     case "bootStart": {
                         Boolean enabled = call.argument("enabled");
                         BootConfigStore.enable(this, Boolean.TRUE.equals(enabled));
+                        result.success(true);
+                        break;
+                    }
+                    case "autoReconnect": {
+                        boolean enabled = Boolean.TRUE.equals(call.argument("enabled"));
+                        ReconnectStore.setEnabled(this, enabled);
+                        if (enabled) {
+                            String runningConfig = FtpService.currentConfig();
+                            if (FtpService.isRunning() && runningConfig != null && !runningConfig.isEmpty()) {
+                                ReconnectStore.saveConfig(this, runningConfig);
+                            }
+                        } else {
+                            NetworkWatcher.stopWaiting();
+                        }
                         result.success(true);
                         break;
                     }

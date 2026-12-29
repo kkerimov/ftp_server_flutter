@@ -1,29 +1,31 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const Color primary = Color(0xFF2563EB);
+  // Iconic Indigo + Teal + Emerald palette
+  static const Color primary = Color(0xFF4F46E5);
+  static const Color primaryDark = Color(0xFF818CF8);
   static const Color proGold = Color(0xFFF59E0B);
-  static const Color infoColor = Color(0xFFEA9507);
-  static const Color errorColor = Color(0xFFDC2626);
-  static const Color successColor = Color(0xFF16A34A);
+  static const Color infoColor = Color(0xFFF59E0B);
+  static const Color errorColor = Color(0xFFEF4444);
+  static const Color successColor = Color(0xFF10B981);
   static const Color cancelButtonColor = Color(0xFF64748B);
 
   static final ThemeData light = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
     colorScheme: const ColorScheme.light(
-      primary: Color(0xFF2563EB),
+      primary: Color(0xFF4F46E5),
       onPrimary: Colors.white,
-      primaryContainer: Color(0xFFDBEAFE),
-      onPrimaryContainer: Color(0xFF1E3A8A),
-      secondary: Color(0xFF00695C),
+      primaryContainer: Color(0xFFE0E7FF),
+      onPrimaryContainer: Color(0xFF312E81),
+      secondary: Color(0xFF0D9488),
       onSecondary: Colors.white,
-      secondaryContainer: Color(0xFFD0F0EB),
-      onSecondaryContainer: Color(0xFF003C35),
-      tertiary: Color(0xFF4E6480),
+      secondaryContainer: Color(0xFFCCFBF1),
+      onSecondaryContainer: Color(0xFF134E4A),
+      tertiary: Color(0xFF475569),
       onTertiary: Colors.white,
-      tertiaryContainer: Color(0xFFD9E4F5),
-      onTertiaryContainer: Color(0xFF1D2C3E),
+      tertiaryContainer: Color(0xFFE2E8F0),
+      onTertiaryContainer: Color(0xFF1E293B),
       surface: Color(0xFFFFFFFF),
       onSurface: Color(0xFF0F172A),
       surfaceContainerLowest: Color(0xFFFFFFFF),
@@ -31,10 +33,10 @@ class AppTheme {
       surfaceContainer: Color(0xFFF1F5F9),
       surfaceContainerHigh: Color(0xFFE2E8F0),
       surfaceContainerHighest: Color(0xFFCBD5E1),
-      onSurfaceVariant: Color(0xFF475569),
+      onSurfaceVariant: Color(0xFF64748B),
       outline: Color(0xFF94A3B8),
       outlineVariant: Color(0xFFE2E8F0),
-      error: Color(0xFFDC2626),
+      error: Color(0xFFEF4444),
       onError: Colors.white,
       errorContainer: Color(0xFFFEE2E2),
       onErrorContainer: Color(0xFF7F1D1D),
@@ -52,13 +54,13 @@ class AppTheme {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(12)),
+        borderRadius: BorderRadius.all(Radius.circular(14)),
         side: BorderSide(color: Color(0xFFE2E8F0)),
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: const Color(0xFFFFFFFF),
-      indicatorColor: const Color(0xFFDBEAFE),
+      indicatorColor: const Color(0xFFE0E7FF),
       elevation: 0,
       height: 70,
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -66,7 +68,13 @@ class AppTheme {
         return TextStyle(
           fontSize: 12,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected ? const Color(0xFF1E3A8A) : const Color(0xFF475569),
+          color: selected ? const Color(0xFF312E81) : const Color(0xFF64748B),
+        );
+      }),
+      iconTheme: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return IconThemeData(
+          color: selected ? const Color(0xFF4F46E5) : const Color(0xFF64748B),
         );
       }),
     ),
@@ -84,6 +92,16 @@ class AppTheme {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
       ),
     ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return Colors.white;
+        return null;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return const Color(0xFF4F46E5);
+        return null;
+      }),
+    ),
     dividerTheme: const DividerThemeData(color: Color(0xFFE2E8F0), thickness: 1, space: 1),
     inputDecorationTheme: const InputDecorationTheme(
       filled: true,
@@ -95,7 +113,7 @@ class AppTheme {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(12)),
-        borderSide: BorderSide(color: Color(0xFF2563EB), width: 2),
+        borderSide: BorderSide(color: Color(0xFF4F46E5), width: 2),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
@@ -108,10 +126,10 @@ class AppTheme {
     useMaterial3: true,
     brightness: Brightness.dark,
     colorScheme: const ColorScheme.dark(
-      primary: Color(0xFF60A5FA),
-      onPrimary: Color(0xFF0A1E46),
-      primaryContainer: Color(0xFF1E3A8A),
-      onPrimaryContainer: Color(0xFFDBEAFE),
+      primary: Color(0xFF818CF8),
+      onPrimary: Color(0xFF1E1B4B),
+      primaryContainer: Color(0xFF312E81),
+      onPrimaryContainer: Color(0xFFE0E7FF),
       secondary: Color(0xFF2DD4BF),
       onSecondary: Color(0xFF042F2E),
       secondaryContainer: Color(0xFF115E59),
@@ -148,13 +166,13 @@ class AppTheme {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(12)),
+        borderRadius: BorderRadius.all(Radius.circular(14)),
         side: BorderSide(color: Color(0xFF283142)),
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: const Color(0xFF131720),
-      indicatorColor: const Color(0xFF1E3A8A),
+      indicatorColor: const Color(0xFF312E81),
       elevation: 0,
       height: 70,
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -162,7 +180,13 @@ class AppTheme {
         return TextStyle(
           fontSize: 12,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected ? const Color(0xFFDBEAFE) : const Color(0xFF94A3B8),
+          color: selected ? const Color(0xFFE0E7FF) : const Color(0xFF94A3B8),
+        );
+      }),
+      iconTheme: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return IconThemeData(
+          color: selected ? const Color(0xFF818CF8) : const Color(0xFF94A3B8),
         );
       }),
     ),
@@ -180,6 +204,16 @@ class AppTheme {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
       ),
     ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return const Color(0xFF1E1B4B);
+        return null;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return const Color(0xFF818CF8);
+        return null;
+      }),
+    ),
     dividerTheme: const DividerThemeData(color: Color(0xFF283142), thickness: 1, space: 1),
     inputDecorationTheme: const InputDecorationTheme(
       filled: true,
@@ -191,7 +225,7 @@ class AppTheme {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(12)),
-        borderSide: BorderSide(color: Color(0xFF60A5FA), width: 2),
+        borderSide: BorderSide(color: Color(0xFF818CF8), width: 2),
       ),
     ),
     snackBarTheme: SnackBarThemeData(

@@ -66,6 +66,8 @@ public class FtpWidgetProvider extends AppWidgetProvider {
         }
 
         if (FtpService.isRunning()) {
+            ReconnectStore.resetFlag(context);
+            NetworkWatcher.stopWaiting();
             Intent stop = new Intent(context, FtpService.class).setAction(FtpService.ACTION_STOP);
             context.startService(stop);
             return;
@@ -125,6 +127,11 @@ public class FtpWidgetProvider extends AppWidgetProvider {
         }
 
         try {
+            ReconnectStore.resetFlag(context);
+            NetworkWatcher.stopWaiting();
+            if (ReconnectStore.isEnabled(context)) {
+                ReconnectStore.saveConfig(context, configJson);
+            }
             FtpService.setStarting(true);
             updateAll(context);
             Intent start = new Intent(context, FtpService.class)
