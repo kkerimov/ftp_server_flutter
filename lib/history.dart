@@ -340,44 +340,6 @@ class _LogsPageState extends State<LogsPage> {
               });
             },
           ),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.file_download_outlined, size: 18),
-            label: Text(tr(s, 'exportCsv')),
-            onPressed: () async {
-              try {
-                final uri = await s.exportLogs(
-                  'csv',
-                  search: searchController.text,
-                  type: eventType,
-                  status: resultStatus,
-                  from: since,
-                  to: until,
-                );
-                if (context.mounted && uri.isNotEmpty) notice(context, tr(s, 'exportSaved'));
-              } catch (e) {
-                if (context.mounted) notice(context, e.toString());
-              }
-            },
-          ),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.code_rounded, size: 18),
-            label: Text(tr(s, 'exportJson')),
-            onPressed: () async {
-              try {
-                final uri = await s.exportLogs(
-                  'json',
-                  search: searchController.text,
-                  type: eventType,
-                  status: resultStatus,
-                  from: since,
-                  to: until,
-                );
-                if (context.mounted && uri.isNotEmpty) notice(context, tr(s, 'exportSaved'));
-              } catch (e) {
-                if (context.mounted) notice(context, e.toString());
-              }
-            },
-          ),
         ],
       ),
       const SizedBox(height: 14),

@@ -33,6 +33,7 @@ public final class ScheduleReceiver extends BroadcastReceiver {
     private static void arm(Context c, String operation) {
         android.content.SharedPreferences settings = c.getSharedPreferences(PREF, 0);
         AlarmManager alarm = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (alarm == null) return;
         Intent intent = new Intent(c, ScheduleReceiver.class).setAction("com.example.ftp_server.SCHEDULE_" + operation);
         PendingIntent pending = PendingIntent.getBroadcast(c, operation.equals("start") ? 31 : 32, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -60,7 +61,11 @@ public final class ScheduleReceiver extends BroadcastReceiver {
         arm(c, operation); // Schedule the next run before attempting the operation.
         try {
             if (operation.equals("stop")) {
-                c.stopService(new Intent(c, FtpService.class));
+                ReconnectStore.resetFlag(c);
+                NetworkWatcher.stopWaiting();
+                if (FtpService.isRunning()) {
+                    c.startService(new Intent(c, FtpService.class).setAction(FtpService.ACTION_STOP));
+                }
                 return;
             }
             String config = BootConfigStore.load(c);
@@ -68,6 +73,9 @@ public final class ScheduleReceiver extends BroadcastReceiver {
             if (android.os.Build.VERSION.SDK_INT >= 37 &&
                     c.checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK") != android.content.pm.PackageManager.PERMISSION_GRANTED)
                 return;
+            ReconnectStore.resetFlag(c);
+            NetworkWatcher.stopWaiting();
+            if (ReconnectStore.isEnabled(c)) ReconnectStore.saveConfig(c, config);
             ContextCompat.startForegroundService(c, new Intent(c, FtpService.class).setAction(FtpService.ACTION_START)
                     .putExtra(FtpService.CONFIG, config));
         } catch (Exception e) {

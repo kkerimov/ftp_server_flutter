@@ -119,10 +119,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   bool anonymousOperationAllowed(String name) =>
       preferences.getBool('anon_perm_$name') ??
-      (name == 'download' || name == 'list' || name == 'cwd' || name == 'resume');
+      (name == 'upload' ||
+          name == 'download' ||
+          name == 'delete' ||
+          name == 'list' ||
+          name == 'cwd' ||
+          name == 'resume');
 
   bool effectiveAnonymousOperationAllowed(String name) {
-    if (name == 'upload' || name == 'download') return anonymousOperationAllowed(name);
+    if (name == 'upload' || name == 'download' || name == 'delete') {
+      return anonymousOperationAllowed(name);
+    }
     if (!isPro) return name == 'list' || name == 'cwd' || name == 'resume';
     return anonymousOperationAllowed(name);
   }
@@ -670,12 +677,26 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   bool scheduleEnabled(String op) => preferences.getBool('schedule_${op}_enabled') ?? false;
 
+  Future<String?> _tryBuildConfigJson() async {
+    try {
+      if (uploadFolder == null && shares.isEmpty) return null;
+      if (upload && uploadFolder == null) return null;
+      final password = isPro ? (await secure.read(key: 'ftpPassword') ?? '') : defaultPassword;
+      if (!anonymous && password.isEmpty) return null;
+      return jsonEncode(await _buildServerConfig(password));
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> setDailySchedule(String op, int hour, int minute, bool enabled) async {
+    final configJson = (enabled && op == 'start') ? await _tryBuildConfigJson() : null;
     await FtpNative.call<bool>('scheduleServer', {
       'operation': op,
       'hour': hour,
       'minute': minute,
       'enabled': enabled,
+      if (configJson != null) 'config': configJson,
     });
     await preferences.setBool('schedule_${op}_enabled', enabled);
     await preferences.setString(
@@ -686,7 +707,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> setBootStart(bool enabled) async {
-    await FtpNative.call<bool>('bootStart', {'enabled': enabled});
+    final configJson = enabled ? await _tryBuildConfigJson() : null;
+    await FtpNative.call<bool>('bootStart', {
+      'enabled': enabled,
+      if (configJson != null) 'config': configJson,
+    });
     await saveBool('autoStart', enabled);
   }
 
@@ -698,25 +723,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setRetention(int days) async {
     await saveInt('retention', days);
     await FtpNative.call<bool>('retention', {'days': days});
-  }
-
-  Future<String> exportLogs(
-    String format, {
-    String search = '',
-    String type = '',
-    String status = '',
-    int from = 0,
-    int to = 0,
-  }) async {
-    return await FtpNative.call<String>('exportLogs', {
-          'format': format,
-          'search': search,
-          'type': type,
-          'status': status,
-          'from': from,
-          'to': to,
-        }) ??
-        '';
   }
 
   // No payment verification is wired in. Do not grant Pro from a local preference.

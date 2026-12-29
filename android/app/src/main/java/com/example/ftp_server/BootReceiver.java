@@ -16,7 +16,12 @@ import androidx.core.content.ContextCompat;
 public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
+        String action = intent != null ? intent.getAction() : null;
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(action)
+                && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
+                && !"com.example.ftp_server.QUICKBOOT_POWERON".equals(action)) {
+            return;
+        }
         ScheduleReceiver.restore(context);
         if (!BootConfigStore.enabled(context)) return;
         try {
@@ -25,6 +30,9 @@ public class BootReceiver extends BroadcastReceiver {
             // No retry loop: boot receivers have short execution windows.
             if (Build.VERSION.SDK_INT >= 37 && context.checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")
                     != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+            ReconnectStore.resetFlag(context);
+            NetworkWatcher.stopWaiting();
+            if (ReconnectStore.isEnabled(context)) ReconnectStore.saveConfig(context, config);
             Intent start = new Intent(context, FtpService.class).setAction(FtpService.ACTION_START).putExtra(FtpService.CONFIG, config);
             ContextCompat.startForegroundService(context, start);
         } catch (Exception e) {

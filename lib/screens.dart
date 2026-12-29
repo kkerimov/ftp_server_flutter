@@ -2050,40 +2050,54 @@ class _ServerPageState extends State<ServerPage> {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    IconButton.filledTonal(
-                      tooltip: tr(s, 'choose'),
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      onPressed: () async {
-                        try {
-                          await s.chooseUploadFolder();
-                        } catch (e) {
-                          if (context.mounted) notice(context, e.toString());
-                        }
-                      },
+                    const SizedBox(width: 4),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.all(6),
+                          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                          tooltip: tr(s, 'choose'),
+                          icon: Icon(Icons.edit_outlined, size: 19, color: colors.primary),
+                          onPressed: () async {
+                            try {
+                              await s.chooseUploadFolder();
+                            } catch (e) {
+                              if (context.mounted) notice(context, e.toString());
+                            }
+                          },
+                        ),
+                        if (s.uploadFolder != null) ...[
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.all(6),
+                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                            tooltip: tr(s, 'showInExplorer'),
+                            icon: Icon(Icons.visibility_outlined, size: 19, color: colors.primary),
+                            onPressed: () async {
+                              try {
+                                await s.openUploadFolder();
+                              } catch (e) {
+                                if (context.mounted) notice(context, tr(s, 'fileManagerUnavailable'));
+                              }
+                            },
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.all(6),
+                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                            tooltip: tr(s, 'removeUploadFolder'),
+                            icon: Icon(Icons.delete_outline_rounded, size: 19, color: colors.error),
+                            onPressed: () async {
+                              if (await confirm(context, tr(s, 'confirmRemoveUploadFolder'), s)) {
+                                await s.clearUploadFolder();
+                              }
+                            },
+                          ),
+                        ],
+                      ],
                     ),
-                    if (s.uploadFolder != null) ...[
-                      IconButton(
-                        tooltip: tr(s, 'showInExplorer'),
-                        icon: Icon(Icons.folder_open_rounded, size: 20, color: colors.primary),
-                        onPressed: () async {
-                          try {
-                            await s.openUploadFolder();
-                          } catch (e) {
-                            if (context.mounted) notice(context, tr(s, 'fileManagerUnavailable'));
-                          }
-                        },
-                      ),
-                      IconButton(
-                        tooltip: tr(s, 'removeUploadFolder'),
-                        icon: Icon(Icons.delete_outline_rounded, size: 20, color: colors.error),
-                        onPressed: () async {
-                          if (await confirm(context, tr(s, 'confirmRemoveUploadFolder'), s)) {
-                            await s.clearUploadFolder();
-                          }
-                        },
-                      ),
-                    ],
                   ],
                 ),
                 const SizedBox(height: 10),

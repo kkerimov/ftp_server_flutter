@@ -97,12 +97,12 @@ final class ServerConfig {
     boolean permitted(String operation, UserAccount account, boolean guest) {
         if (guest) {
             if (anonymousPermissions != null) {
-                boolean def = operation.equals("download") || operation.equals("list") || operation.equals("cwd") || operation.equals("resume");
+                boolean def = operation.equals("upload") || operation.equals("download")
+                        || operation.equals("delete") || operation.equals("list")
+                        || operation.equals("cwd") || operation.equals("resume");
                 return anonymousPermissions.optBoolean(operation, def);
             }
             switch (operation) {
-                case "upload":
-                case "delete":
                 case "rename":
                 case "mkdir":
                 case "rmdir":

@@ -24,9 +24,8 @@ import java.util.Map;
 
 public class MainActivity extends FlutterActivity {
     private static final String METHODS = "ftp_server/methods", EVENTS = "ftp_server/events";
-    private static final int PICK_TREE = 8001, PICK_FILES = 8002, PICK_CERT = 8003, REQUEST_LOCAL = 8010, REQUEST_NOTIF = 8011, PICK_EXPORT = 8021;
+    private static final int PICK_TREE = 8001, PICK_FILES = 8002, PICK_CERT = 8003, REQUEST_LOCAL = 8010, REQUEST_NOTIF = 8011;
     private MethodChannel.Result pending;
-    private String exportContent;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -168,13 +167,23 @@ public class MainActivity extends FlutterActivity {
                         String operation = call.argument("operation");
                         Number hour = call.argument("hour"), minute = call.argument("minute");
                         Boolean enabled = call.argument("enabled");
+                        String config = call.argument("config");
                         ScheduleReceiver.configure(this, operation, hour.intValue(), minute.intValue(), Boolean.TRUE.equals(enabled));
+                        if (Boolean.TRUE.equals(enabled) && "start".equals(operation) && config != null && !config.isEmpty()) {
+                            ServerConfig.parse(config);
+                            BootConfigStore.save(this, config);
+                        }
                         result.success(true);
                         break;
                     }
                     case "bootStart": {
                         Boolean enabled = call.argument("enabled");
+                        String config = call.argument("config");
                         BootConfigStore.enable(this, Boolean.TRUE.equals(enabled));
+                        if (Boolean.TRUE.equals(enabled) && config != null && !config.isEmpty()) {
+                            ServerConfig.parse(config);
+                            BootConfigStore.save(this, config);
+                        }
                         result.success(true);
                         break;
                     }
@@ -203,33 +212,6 @@ public class MainActivity extends FlutterActivity {
                         WidgetConfigStore.save(this, isPro, setupComplete, hasUploadFolder, port, ftps, config);
                         FtpWidgetProvider.updateAll(this);
                         result.success(true);
-                        break;
-                    }
-                    case "exportLogs": {
-                        if (pending != null) {
-                            result.error("BUSY", "Another picker is open", null);
-                            break;
-                        }
-                        String format = call.argument("format");
-                        String search = call.argument("search"), eventType = call.argument("type"), status = call.argument("status");
-                        Number from = call.argument("from"), to = call.argument("to");
-                        DbHelper db = new DbHelper(this);
-                        try {
-                            exportContent = db.exportLogs(format, search, eventType, status, from == null ? 0 : from.longValue(), to == null ? 0 : to.longValue());
-                        } finally {
-                            db.close();
-                        }
-                        Intent export = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
-                        export.setType("csv".equals(format) ? "text/csv" : "application/json");
-                        export.putExtra(Intent.EXTRA_TITLE, "ftp_logs." + ("csv".equals(format) ? "csv" : "json"));
-                        pending = result;
-                        try {
-                            startActivityForResult(export, PICK_EXPORT);
-                        } catch (Exception e) {
-                            pending = null;
-                            exportContent = null;
-                            result.error("EXPORT", e.getMessage(), null);
-                        }
                         break;
                     }
                     case "pickTree":
@@ -331,27 +313,6 @@ public class MainActivity extends FlutterActivity {
     @Override
     protected void onActivityResult(int request, int resultCode, Intent data) {
         super.onActivityResult(request, resultCode, data);
-        if (request == PICK_EXPORT) {
-            MethodChannel.Result r = pending;
-            pending = null;
-            if (r == null) return;
-            try {
-                if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
-                    r.success("");
-                    return;
-                }
-                try (java.io.OutputStream stream = getContentResolver().openOutputStream(data.getData(), "w")) {
-                    if (stream == null) throw new java.io.IOException("Cannot open export destination");
-                    stream.write(exportContent.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                }
-                r.success(data.getData().toString());
-            } catch (Exception e) {
-                r.error("EXPORT", e.getMessage(), null);
-            } finally {
-                exportContent = null;
-            }
-            return;
-        }
         if (request != PICK_TREE && request != PICK_FILES && request != PICK_CERT) return;
         MethodChannel.Result r = pending;
         pending = null;

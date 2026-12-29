@@ -173,32 +173,6 @@ final class DbHelper extends SQLiteOpenHelper {
         return a;
     }
 
-    synchronized String exportLogs(String format, String search, String type, String status, long from, long to) throws Exception {
-        if (!format.equals("csv") && !format.equals("json")) throw new IllegalArgumentException("Invalid export format");
-        StringBuilder content = new StringBuilder();
-        if (format.equals("csv")) content.append("id,time,type,ip,username,path,result,message\r\n");
-        JSONArray all = new JSONArray();
-        for (int offset = 0; offset < 50000; offset += 200) {
-            JSONArray batch = queryFiltered("logs", 200, offset, search, type, status, from, to);
-            if (batch.length() == 0) break;
-            for (int i = 0; i < batch.length(); i++) {
-                JSONObject item = batch.getJSONObject(i);
-                if (format.equals("json")) all.put(item);
-                else {
-                    String[] keys = {"id", "time", "type", "ip", "username", "path", "result", "message"};
-                    for (int k = 0; k < keys.length; k++) {
-                        if (k != 0) content.append(',');
-                        String value = item.isNull(keys[k]) ? "" : item.optString(keys[k], "");
-                        content.append('"').append(value.replace("\"", "\"\"").replace("\r", " ").replace("\n", " ")).append('"');
-                    }
-                    content.append("\r\n");
-                }
-            }
-            if (batch.length() < 200) break;
-        }
-        return format.equals("json") ? all.toString(2) : content.toString();
-    }
-
     synchronized void clearLogs() {
         getWritableDatabase().delete("logs", null, null);
     }
