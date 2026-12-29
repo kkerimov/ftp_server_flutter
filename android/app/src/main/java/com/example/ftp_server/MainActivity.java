@@ -201,6 +201,12 @@ public class MainActivity extends FlutterActivity {
                         result.success(true);
                         break;
                     }
+                    case "notificationsEnabled": {
+                        boolean enabled = Boolean.TRUE.equals(call.argument("enabled"));
+                        FtpService.setNotificationsEnabled(this, enabled);
+                        result.success(true);
+                        break;
+                    }
                     case "hourlyReminder": {
                         boolean enabled = Boolean.TRUE.equals(call.argument("enabled"));
                         FtpService.setHourlyReminderEnabled(this, enabled);

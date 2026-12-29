@@ -113,6 +113,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await syncWidgetConfig();
     try {
       await FtpNative.call<bool>('autoReconnect', {'enabled': autoReconnect});
+      await FtpNative.call<bool>('notificationsEnabled', {'enabled': notificationsEnabled});
       await FtpNative.call<bool>('hourlyReminder', {'enabled': hourlyReminder});
     } catch (_) {}
     notifyListeners();
@@ -184,7 +185,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get autoReconnect => preferences.getBool('autoReconnect') ?? false;
 
-  bool get hourlyReminder => notificationGranted ? (preferences.getBool('hourlyReminder') ?? true) : false;
+  bool get notificationsEnabled => notificationGranted ? (preferences.getBool('notificationsEnabled') ?? true) : false;
+
+  bool get hourlyReminder => notificationsEnabled ? (preferences.getBool('hourlyReminder') ?? true) : false;
 
   bool get notificationAutoPrompted => preferences.getBool('notificationAutoPrompted') ?? false;
 
@@ -723,8 +726,23 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await saveBool('autoReconnect', enabled);
   }
 
+  Future<bool> setNotificationsEnabled(bool enabled) async {
+    if (enabled && !notificationGranted) {
+      final ok = await requestPermission('notification');
+      if (!ok) {
+        await saveBool('notificationsEnabled', false);
+        await FtpNative.call<bool>('notificationsEnabled', {'enabled': false});
+        return false;
+      }
+    }
+    await saveBool('notificationsEnabled', enabled);
+    await FtpNative.call<bool>('notificationsEnabled', {'enabled': enabled});
+    await FtpNative.call<bool>('hourlyReminder', {'enabled': hourlyReminder});
+    return true;
+  }
+
   Future<void> setHourlyReminder(bool enabled) async {
-    final effective = notificationGranted ? enabled : false;
+    final effective = notificationsEnabled ? enabled : false;
     await FtpNative.call<bool>('hourlyReminder', {'enabled': effective});
     await saveBool('hourlyReminder', effective);
   }

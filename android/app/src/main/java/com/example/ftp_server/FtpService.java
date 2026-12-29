@@ -36,6 +36,7 @@ public final class FtpService extends Service {
     private static final int REMINDER_NOTIF_ID = 1002;
     private static final long HOUR_MS = 60L * 60L * 1000L;
     private static final String STATE_PREF = "ftp_service_state";
+    private static final String PREF_NOTIFICATIONS_ENABLED = "notificationsEnabled";
     private static final String PREF_HOURLY_REMINDER = "hourlyReminder";
     private static volatile FtpService instance;
     private static volatile boolean starting = false;
@@ -49,7 +50,7 @@ public final class FtpService extends Service {
         @Override
         public void run() {
             if (stopping || server == null) return;
-            if (isHourlyReminderEnabled(FtpService.this) && hasNotificationPermission(FtpService.this)) {
+            if (isNotificationsEnabled(FtpService.this) && isHourlyReminderEnabled(FtpService.this) && hasNotificationPermission(FtpService.this)) {
                 long elapsedMs = Math.max(HOUR_MS, System.currentTimeMillis() - serverStartedAtMs);
                 long hours = Math.max(1L, Math.round(elapsedMs / (double) HOUR_MS));
                 postHourlyReminder(hours);
@@ -118,8 +119,32 @@ public final class FtpService extends Service {
                 ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
 
-    static boolean isHourlyReminderEnabled(Context ctx) {
+    static boolean isNotificationsEnabled(Context ctx) {
         if (!hasNotificationPermission(ctx)) return false;
+        return ctx.getSharedPreferences(STATE_PREF, Context.MODE_PRIVATE).getBoolean(PREF_NOTIFICATIONS_ENABLED, true);
+    }
+
+    static void setNotificationsEnabled(Context ctx, boolean enabled) {
+        ctx.getSharedPreferences(STATE_PREF, Context.MODE_PRIVATE).edit()
+                .putBoolean(PREF_NOTIFICATIONS_ENABLED, enabled)
+                .apply();
+        FtpService i = instance;
+        if (i != null) {
+            i.main.post(() -> {
+                if (!enabled || !hasNotificationPermission(i) || !isHourlyReminderEnabled(i)) {
+                    i.main.removeCallbacks(i.hourlyReminderTask);
+                    NotificationManager nm = (NotificationManager) i.getSystemService(NOTIFICATION_SERVICE);
+                    if (nm != null) nm.cancel(REMINDER_NOTIF_ID);
+                } else if (!i.stopping && i.server != null) {
+                    i.main.removeCallbacks(i.hourlyReminderTask);
+                    i.main.postDelayed(i.hourlyReminderTask, HOUR_MS);
+                }
+            });
+        }
+    }
+
+    static boolean isHourlyReminderEnabled(Context ctx) {
+        if (!isNotificationsEnabled(ctx)) return false;
         return ctx.getSharedPreferences(STATE_PREF, Context.MODE_PRIVATE).getBoolean(PREF_HOURLY_REMINDER, true);
     }
 
@@ -130,7 +155,7 @@ public final class FtpService extends Service {
         FtpService i = instance;
         if (i != null) {
             i.main.post(() -> {
-                if (!enabled || !hasNotificationPermission(i)) {
+                if (!enabled || !isNotificationsEnabled(i)) {
                     i.main.removeCallbacks(i.hourlyReminderTask);
                     NotificationManager nm = (NotificationManager) i.getSystemService(NOTIFICATION_SERVICE);
                     if (nm != null) nm.cancel(REMINDER_NOTIF_ID);
@@ -295,7 +320,7 @@ public final class FtpService extends Service {
             registerNetworkListeners();
             serverStartedAtMs = System.currentTimeMillis();
             main.removeCallbacks(hourlyReminderTask);
-            if (isHourlyReminderEnabled(this)) {
+            if (isNotificationsEnabled(this) && isHourlyReminderEnabled(this)) {
                 main.postDelayed(hourlyReminderTask, HOUR_MS);
             }
             main.postDelayed(networkMonitor, 2500);
