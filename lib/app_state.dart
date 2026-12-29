@@ -113,6 +113,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await syncWidgetConfig();
     try {
       await FtpNative.call<bool>('autoReconnect', {'enabled': autoReconnect});
+      await FtpNative.call<bool>('hourlyReminder', {'enabled': hourlyReminder});
     } catch (_) {}
     notifyListeners();
   }
@@ -182,6 +183,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool get autoStart => preferences.getBool('autoStart') ?? false;
 
   bool get autoReconnect => preferences.getBool('autoReconnect') ?? false;
+
+  bool get hourlyReminder => notificationGranted ? (preferences.getBool('hourlyReminder') ?? true) : false;
 
   bool get notificationAutoPrompted => preferences.getBool('notificationAutoPrompted') ?? false;
 
@@ -718,6 +721,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setAutoReconnect(bool enabled) async {
     await FtpNative.call<bool>('autoReconnect', {'enabled': enabled});
     await saveBool('autoReconnect', enabled);
+  }
+
+  Future<void> setHourlyReminder(bool enabled) async {
+    final effective = notificationGranted ? enabled : false;
+    await FtpNative.call<bool>('hourlyReminder', {'enabled': effective});
+    await saveBool('hourlyReminder', effective);
   }
 
   Future<void> setRetention(int days) async {

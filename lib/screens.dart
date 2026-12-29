@@ -3396,6 +3396,25 @@ class SettingsPage extends StatelessWidget {
             }
           },
         ),
+        SwitchListTile(
+          title: Text(tr(s, 'hourlyReminder'), style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(
+            tr(
+              s,
+              s.notificationGranted ? 'hourlyReminderHelp' : 'hourlyReminderNeedsPermission',
+            ),
+          ),
+          value: s.hourlyReminder,
+          onChanged: s.notificationGranted
+              ? (v) async {
+                  try {
+                    await s.setHourlyReminder(v);
+                  } catch (e) {
+                    if (context.mounted) notice(context, e.toString());
+                  }
+                }
+              : null,
+        ),
       ], showHeaderIcon: false),
       section(context, tr(s, 'security'), [
         ListTile(

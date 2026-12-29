@@ -32,7 +32,11 @@ public final class FtpService extends Service {
     static final String ACTION_STOP = "com.example.ftp_server.STOP";
     static final String CONFIG = "config";
     private static final String CHANNEL = "ftp_running";
+    private static final String REMINDER_CHANNEL = "ftp_reminders";
+    private static final int REMINDER_NOTIF_ID = 1002;
+    private static final long HOUR_MS = 60L * 60L * 1000L;
     private static final String STATE_PREF = "ftp_service_state";
+    private static final String PREF_HOURLY_REMINDER = "hourlyReminder";
     private static volatile FtpService instance;
     private static volatile boolean starting = false;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -40,9 +44,23 @@ public final class FtpService extends Service {
     private DbHelper db;
     private static final String ACTION_WIFI_AP_STATE_CHANGED = "android.net.wifi.WIFI_AP_STATE_CHANGED";
     private String lastIp = "";
+    private long serverStartedAtMs = 0L;
+    private final Runnable hourlyReminderTask = new Runnable() {
+        @Override
+        public void run() {
+            if (stopping || server == null) return;
+            if (isHourlyReminderEnabled(FtpService.this) && hasNotificationPermission(FtpService.this)) {
+                long elapsedMs = Math.max(HOUR_MS, System.currentTimeMillis() - serverStartedAtMs);
+                long hours = Math.max(1L, Math.round(elapsedMs / (double) HOUR_MS));
+                postHourlyReminder(hours);
+            }
+            main.postDelayed(this, HOUR_MS);
+        }
+    };
     private String currentConfigJson = "";
     private ConnectivityManager.NetworkCallback networkCallback;
     private BroadcastReceiver networkReceiver;
+    private volatile boolean stopping = false;
     private boolean networkLossCheckPending = false;
     private final Runnable confirmNetworkLoss = new Runnable() {
         @Override
@@ -93,6 +111,35 @@ public final class FtpService extends Service {
     static String currentConfig() {
         FtpService i = instance;
         return i != null ? i.currentConfigJson : null;
+    }
+
+    static boolean hasNotificationPermission(Context ctx) {
+        return Build.VERSION.SDK_INT < 33 ||
+                ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    static boolean isHourlyReminderEnabled(Context ctx) {
+        if (!hasNotificationPermission(ctx)) return false;
+        return ctx.getSharedPreferences(STATE_PREF, Context.MODE_PRIVATE).getBoolean(PREF_HOURLY_REMINDER, true);
+    }
+
+    static void setHourlyReminderEnabled(Context ctx, boolean enabled) {
+        ctx.getSharedPreferences(STATE_PREF, Context.MODE_PRIVATE).edit()
+                .putBoolean(PREF_HOURLY_REMINDER, enabled)
+                .apply();
+        FtpService i = instance;
+        if (i != null) {
+            i.main.post(() -> {
+                if (!enabled || !hasNotificationPermission(i)) {
+                    i.main.removeCallbacks(i.hourlyReminderTask);
+                    NotificationManager nm = (NotificationManager) i.getSystemService(NOTIFICATION_SERVICE);
+                    if (nm != null) nm.cancel(REMINDER_NOTIF_ID);
+                } else if (!i.stopping && i.server != null) {
+                    i.main.removeCallbacks(i.hourlyReminderTask);
+                    i.main.postDelayed(i.hourlyReminderTask, HOUR_MS);
+                }
+            });
+        }
     }
 
     static Map<String, Object> snapshot() {
@@ -183,8 +230,11 @@ public final class FtpService extends Service {
         db = new DbHelper(this);
         db.retention(30);
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel ch = new NotificationChannel(CHANNEL, "FTP & FTPS Server", NotificationManager.IMPORTANCE_LOW);
-            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(ch);
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.createNotificationChannel(new NotificationChannel(CHANNEL, "FTP & FTPS Server", NotificationManager.IMPORTANCE_LOW));
+                nm.createNotificationChannel(new NotificationChannel(REMINDER_CHANNEL, "Hourly Reminders", NotificationManager.IMPORTANCE_DEFAULT));
+            }
         }
     }
 
@@ -196,13 +246,14 @@ public final class FtpService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : "";
         if (ACTION_STOP.equals(action)) {
+            stopping = true;
             starting = false;
             ReconnectStore.resetFlag(this);
             NetworkWatcher.stopWaiting();
+            main.removeCallbacks(hourlyReminderTask);
             unregisterNetworkListeners();
             setRunningState(false);
-            if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
-            else stopForeground(true);
+            cancelNotification();
             stopSelf();
             FtpWidgetProvider.updateAll(this);
             return START_NOT_STICKY;
@@ -211,6 +262,7 @@ public final class FtpService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        stopping = false;
         try {
             // Promote the service immediately, before performing disk/network work.
             if (Build.VERSION.SDK_INT >= 29)
@@ -241,12 +293,19 @@ public final class FtpService extends Service {
             }, "ftp-cleanup").start();
             lastIp = ipAddress();
             registerNetworkListeners();
+            serverStartedAtMs = System.currentTimeMillis();
+            main.removeCallbacks(hourlyReminderTask);
+            if (isHourlyReminderEnabled(this)) {
+                main.postDelayed(hourlyReminderTask, HOUR_MS);
+            }
             main.postDelayed(networkMonitor, 2500);
             broadcast();
             refreshNotification();
         } catch (Exception e) {
+            stopping = true;
             starting = false;
             setRunningState(false);
+            cancelNotification();
             db.log(DbHelper.LOG_SERVER_ERROR, null, null, null, "error", e.getMessage());
             NativeEvents.send(Map.of("type", "error", "message", e.getMessage() == null ? "Startup failed" : e.getMessage()));
             stopSelf();
@@ -273,17 +332,58 @@ public final class FtpService extends Service {
                 .addAction(new Notification.Action.Builder(null, "Stop Server", stopAction).build()).build();
     }
 
+    private void postHourlyReminder(long hours) {
+        if (stopping || server == null || !hasNotificationPermission(this)) return;
+        Intent stop = new Intent(this, FtpService.class).setAction(ACTION_STOP);
+        PendingIntent stopAction = PendingIntent.getService(this, 3, stop, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent open = new Intent(this, MainActivity.class);
+        PendingIntent content = PendingIntent.getActivity(this, 4, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String label = hours == 1L ? "1 hour" : hours + " hours";
+        Notification n = (Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, REMINDER_CHANNEL) : new Notification.Builder(this))
+                .setSmallIcon(com.example.ftp_server.R.mipmap.ic_launcher)
+                .setContentTitle("FTP Server still running")
+                .setContentText("Running for " + label + ". Remember to stop it on public networks.")
+                .setContentIntent(content)
+                .setAutoCancel(true)
+                .addAction(new Notification.Action.Builder(null, "Stop Server", stopAction).build())
+                .build();
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm != null) nm.notify(REMINDER_NOTIF_ID, n);
+    }
+
+    private void cancelNotification() {
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
+        else stopForeground(true);
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm != null) {
+            nm.cancel(1001);
+            nm.cancel(REMINDER_NOTIF_ID);
+        }
+    }
+
     void refreshNotification() {
         FtpServer s = server;
-        ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(1001, notification(s == null ? "Stopped" : "Running", s == null ? 0 : s.clients.size()));
+        if (stopping || s == null) {
+            cancelNotification();
+            return;
+        }
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm != null) {
+            nm.notify(1001, notification("Running", s.clients.size()));
+        }
     }
 
     void broadcast() {
         FtpServer s = server;
-        Map<String, Object> m = s == null ? stopped() : s.summary();
+        boolean running = !stopping && s != null;
+        Map<String, Object> m = running ? s.summary() : stopped();
         m.put("type", "snapshot");
         NativeEvents.send(m);
-        refreshNotification();
+        if (running) {
+            refreshNotification();
+        } else {
+            cancelNotification();
+        }
         FtpWidgetProvider.updateAll(this);
     }
 
@@ -311,6 +411,7 @@ public final class FtpService extends Service {
 
     private void stopDueToNetworkLoss() {
         if (server == null) return;
+        stopping = true;
         starting = false;
         server.db.log(DbHelper.LOG_NETWORK_CHANGED, null, null, null, "info", "Network disconnected; stopping server");
         if (ReconnectStore.isEnabled(this)) {
@@ -324,8 +425,7 @@ public final class FtpService extends Service {
         }
         unregisterNetworkListeners();
         setRunningState(false);
-        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
-        else stopForeground(true);
+        cancelNotification();
         stopSelf();
         FtpWidgetProvider.updateAll(this);
     }
@@ -400,14 +500,16 @@ public final class FtpService extends Service {
 
     @Override
     public void onDestroy() {
+        stopping = true;
         starting = false;
-        main.removeCallbacks(networkMonitor);
+        main.removeCallbacksAndMessages(null);
         unregisterNetworkListeners();
         setRunningState(false);
         if (server != null) {
             server.close();
             server = null;
         }
+        cancelNotification();
         if (db != null) db.close();
         instance = null;
         NativeEvents.send(Map.of("type", "snapshot", "running", false,
