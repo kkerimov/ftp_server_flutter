@@ -11,6 +11,8 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Only accesses persistently granted SAF URIs. Never exposes host storage paths.
@@ -54,6 +56,35 @@ final class SafVfs {
         return doc;
     }
 
+    private DocumentFile tryBase(ServerConfig.Share s) {
+        try {
+            Uri uri = Uri.parse(s.uri);
+            DocumentFile doc = s.tree ? DocumentFile.fromTreeUri(ctx, uri) : DocumentFile.fromSingleUri(ctx, uri);
+            if (doc != null && doc.exists()) return doc;
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private void notifySharesRemoved(List<String> uris) {
+        if (uris == null || uris.isEmpty()) return;
+        Map<String, Object> evt = new HashMap<>();
+        evt.put("type", "sharesRemoved");
+        evt.put("uris", uris);
+        NativeEvents.send(evt);
+    }
+
+    private void pruneMissingShares() {
+        List<String> removed = new ArrayList<>();
+        for (ServerConfig.Share s : config.shares) {
+            if (tryBase(s) == null) {
+                config.shares.remove(s);
+                removed.add(s.uri);
+            }
+        }
+        if (!removed.isEmpty()) notifySharesRemoved(removed);
+    }
+
     boolean isRoot(String path) {
         return path.equals("/");
     }
@@ -63,7 +94,14 @@ final class SafVfs {
         String[] p = path.substring(1).split("/");
         for (ServerConfig.Share s : config.shares) {
             if (s.name.equals(p[0])) {
-                DocumentFile doc = base(s);
+                DocumentFile doc = tryBase(s);
+                if (doc == null) {
+                    config.shares.remove(s);
+                    List<String> removed = new ArrayList<>();
+                    removed.add(s.uri);
+                    notifySharesRemoved(removed);
+                    throw new Exception("Not found");
+                }
                 if (p.length > 1 && !s.tree) throw new Exception("Shared file is not a folder");
                 for (int i = 1; i < p.length; i++) {
                     if (!doc.isDirectory()) throw new Exception("Not a directory");
@@ -108,10 +146,17 @@ final class SafVfs {
     List<Entry> list(String path) throws Exception {
         List<Entry> out = new ArrayList<>();
         if (isRoot(path)) {
+            List<String> removed = new ArrayList<>();
             for (ServerConfig.Share s : config.shares) {
-                DocumentFile d = base(s);
+                DocumentFile d = tryBase(s);
+                if (d == null) {
+                    config.shares.remove(s);
+                    removed.add(s.uri);
+                    continue;
+                }
                 out.add(new Entry(s.name, d.isDirectory(), d.length(), d.lastModified()));
             }
+            if (!removed.isEmpty()) notifySharesRemoved(removed);
             if (config.uploadFolder != null) {
                 DocumentFile d = base(config.uploadFolder);
                 if (d.isDirectory()) for (DocumentFile f : d.listFiles()) {
@@ -185,10 +230,29 @@ final class SafVfs {
     }
 
     void delete(String path, boolean directory) throws Exception {
-        if (path.equals("/") || (path.split("/").length <= 2 && !isShadowUploadPath(path)))
-            throw new Exception("Cannot remove shared root");
+        if (path.equals("/")) throw new Exception("Cannot remove shared root");
+        boolean topLevel = path.split("/").length <= 2 && !isShadowUploadPath(path);
+        if (topLevel && directory) throw new Exception("Cannot remove shared folder root");
+        ServerConfig.Share topShare = null;
+        if (topLevel) {
+            String name = path.substring(1);
+            for (ServerConfig.Share s : config.shares) {
+                if (s.name.equals(name)) {
+                    topShare = s;
+                    break;
+                }
+            }
+            if (topShare != null && topShare.tree) throw new Exception("Cannot remove shared folder root");
+        }
         DocumentFile doc = resolve(path);
         if (doc.isDirectory() != directory || !doc.delete()) throw new Exception("Cannot remove item");
+        if (topShare != null) {
+            config.shares.remove(topShare);
+            List<String> removed = new ArrayList<>();
+            removed.add(topShare.uri);
+            notifySharesRemoved(removed);
+        }
+        pruneMissingShares();
     }
 
     void mkdir(String path) throws Exception {
@@ -238,9 +302,17 @@ final class SafVfs {
     }
 
     void cleanupStaleUploads(long olderThan) throws Exception {
+        List<String> removed = new ArrayList<>();
         for (ServerConfig.Share share : config.shares) {
-            if (share.tree) cleanupTree(base(share), olderThan, 0);
+            DocumentFile d = tryBase(share);
+            if (d == null) {
+                config.shares.remove(share);
+                removed.add(share.uri);
+                continue;
+            }
+            if (share.tree) cleanupTree(d, olderThan, 0);
         }
+        if (!removed.isEmpty()) notifySharesRemoved(removed);
         if (config.uploadFolder != null) cleanupTree(base(config.uploadFolder), olderThan, 0);
     }
 

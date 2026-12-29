@@ -185,6 +185,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get autoReconnect => preferences.getBool('autoReconnect') ?? false;
 
+  bool get includePreviousUploadFiles => preferences.getBool('includePreviousUploadFiles') ?? false;
+
   bool get notificationsEnabled => notificationGranted ? (preferences.getBool('notificationsEnabled') ?? true) : false;
 
   bool get hourlyReminder => notificationsEnabled ? (preferences.getBool('hourlyReminder') ?? true) : false;
@@ -321,6 +323,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         liveTransfers.remove(id);
       } else {
         liveTransfers[id] = Map<String, dynamic>.from(raw);
+      }
+    } else if (type == 'sharesRemoved') {
+      final removed = (raw['uris'] as List? ?? []).map((e) => e.toString()).toSet();
+      if (removed.isNotEmpty) {
+        final before = shares.length;
+        shares.removeWhere((e) => removed.contains(e.uri));
+        if (shares.length != before) {
+          preferences.setString('shares', jsonEncode(shares.map((e) => e.toJson()).toList()));
+          syncWidgetConfig();
+        }
       }
     }
     notifyListeners();
@@ -472,18 +484,36 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (uris.isEmpty) return true;
       final result = await FtpNative.call<List<dynamic>>('checkGrants', {
         'uris': uris,
+        'shareItems': shares.map((e) => {'uri': e.uri, 'tree': e.tree}).toList(),
         'uploadUri': uploadFolder?.uri ?? '',
       });
       final invalid = (result ?? []).map((e) => e.toString()).toSet();
+      final missingShareUris = shares
+          .where((e) => invalid.contains(e.uri))
+          .map((e) => e.uri)
+          .toSet();
+      if (missingShareUris.isNotEmpty) {
+        shares.removeWhere((e) => missingShareUris.contains(e.uri));
+        await preferences.setString('shares', jsonEncode(shares.map((e) => e.toJson()).toList()));
+        if (running) {
+          try {
+            await FtpNative.call<bool>('updateShares', {
+              'shares': jsonEncode(shares.map((e) => e.toJson()).toList()),
+            });
+          } catch (_) {}
+        }
+        await syncWidgetConfig();
+      }
+      final uploadInvalid = uploadFolder != null && invalid.contains(uploadFolder!.uri);
       revokedNames = [
-        ...shares.where((e) => invalid.contains(e.uri)).map((e) => e.name),
-        if (uploadFolder != null && invalid.contains(uploadFolder!.uri)) 'Uploads',
+        if (uploadInvalid) 'Uploads',
       ];
-      if (invalid.isNotEmpty) {
+      if (uploadInvalid) {
         lastError = trf(this, 'storageAccessRevokedError', {'names': revokedNames.join(', ')});
         notifyListeners();
         return false;
       }
+      if (missingShareUris.isNotEmpty) notifyListeners();
       return true;
     } catch (e) {
       lastError = trf(this, 'storageAccessCheckFailed', {'error': e});
@@ -550,6 +580,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     'download': download,
     'shares': shares.map((e) => e.toJson()).toList(),
     'uploadFolder': uploadFolder?.toJson(),
+    'includePreviousUploadFiles': includePreviousUploadFiles,
     'overwrite': effectiveOperationAllowed('overwrite') ? 'overwrite' : 'reject',
     'maxUploadBytes': maxUploadMb * 1024 * 1024,
     'uploadBytesPerSecond': uploadLimitKbps * 1024,

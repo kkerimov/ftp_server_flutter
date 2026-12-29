@@ -104,6 +104,7 @@ final class FtpServer implements AutoCloseable {
     }
 
     boolean isVisibleInUploads(String virtualPath, long fileLastModified) {
+        if (config.includePreviousUploadFiles) return true;
         if (sessionUploads.contains(virtualPath)) return true;
         return fileLastModified >= sessionCutoffMs;
     }

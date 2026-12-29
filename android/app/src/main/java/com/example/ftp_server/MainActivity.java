@@ -147,6 +147,14 @@ public class MainActivity extends FlutterActivity {
                     }
                     case "checkGrants": {
                         List<String> uris = call.argument("uris");
+                        List<Map<String, Object>> shareItems = call.argument("shareItems");
+                        Map<String, Boolean> treeByUri = new HashMap<>();
+                        if (shareItems != null) {
+                            for (Map<String, Object> item : shareItems) {
+                                Object u = item.get("uri");
+                                if (u != null) treeByUri.put(u.toString(), Boolean.TRUE.equals(item.get("tree")));
+                            }
+                        }
                         String uploadUri = call.argument("uploadUri");
                         List<String> invalid = new ArrayList<>();
                         if (uris != null) for (String uri : uris) {
@@ -156,6 +164,18 @@ public class MainActivity extends FlutterActivity {
                                         && (!uri.equals(uploadUri) || permission.isWritePermission())) {
                                     found = true;
                                     break;
+                                }
+                            }
+                            if (found) {
+                                try {
+                                    Uri parsed = Uri.parse(uri);
+                                    boolean isTree = uri.equals(uploadUri) || Boolean.TRUE.equals(treeByUri.get(uri));
+                                    androidx.documentfile.provider.DocumentFile doc = isTree
+                                            ? androidx.documentfile.provider.DocumentFile.fromTreeUri(this, parsed)
+                                            : androidx.documentfile.provider.DocumentFile.fromSingleUri(this, parsed);
+                                    if (doc == null || !doc.exists()) found = false;
+                                } catch (Exception e) {
+                                    found = false;
                                 }
                             }
                             if (!found) invalid.add(uri);

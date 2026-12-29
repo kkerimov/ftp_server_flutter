@@ -15,7 +15,7 @@ final class ServerConfig {
     String allowedCidrs, blockedCidrs;
     volatile Share uploadFolder;
     JSONObject anonymousPermissions;
-    boolean anonymous, upload, download, delete, rename, mkdir, rmdir, list, cwd, resume;
+    boolean anonymous, upload, download, delete, rename, mkdir, rmdir, list, cwd, resume, includePreviousUploadFiles;
     boolean ftps;
     String pkcs12Uri, pkcs12Password;
 
@@ -50,6 +50,7 @@ final class ServerConfig {
         IpRules.parse(c.allowedCidrs);
         IpRules.parse(c.blockedCidrs);
         c.uploadFolder = parseUpload(j.optJSONObject("uploadFolder"));
+        c.includePreviousUploadFiles = j.optBoolean("includePreviousUploadFiles", false);
         c.overwrite = j.optString("overwrite", "reject");
         if (!c.overwrite.equals("reject") && !c.overwrite.equals("overwrite") && !c.overwrite.equals("rename"))
             throw new IllegalArgumentException("Unsupported overwrite policy");

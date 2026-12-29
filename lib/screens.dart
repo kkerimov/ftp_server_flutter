@@ -2116,6 +2116,27 @@ class _ServerPageState extends State<ServerPage> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 6),
+                const Divider(height: 1),
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 2),
+                  title: Text(
+                    tr(s, 'includePreviousFiles'),
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
+                  subtitle: Text(
+                    tr(s, 'includePreviousFilesHelp'),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      height: 1.3,
+                    ),
+                  ),
+                  value: s.includePreviousUploadFiles,
+                  onChanged: (v) async {
+                    await s.saveBool('includePreviousUploadFiles', v);
+                    if (s.running && context.mounted) notice(context, tr(s, 'restart'));
+                  },
+                ),
               ],
             ),
           ),
