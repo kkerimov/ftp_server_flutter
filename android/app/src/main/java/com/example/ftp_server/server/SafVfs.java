@@ -1,4 +1,8 @@
-package com.example.ftp_server;
+package com.example.ftp_server.server;
+
+import com.example.ftp_server.config.PathPolicy;
+import com.example.ftp_server.config.ServerConfig;
+import com.example.ftp_server.events.NativeEvents;
 
 import android.content.Context;
 import android.net.Uri;
@@ -17,27 +21,27 @@ import java.util.Map;
 /**
  * Only accesses persistently granted SAF URIs. Never exposes host storage paths.
  */
-final class SafVfs {
+public final class SafVfs {
     private final Context ctx;
     private final ServerConfig config;
     private final FtpServer server;
 
-    SafVfs(Context c, ServerConfig cfg, FtpServer srv) {
+    public SafVfs(Context c, ServerConfig cfg, FtpServer srv) {
         ctx = c;
         config = cfg;
         server = srv;
     }
 
-    static String normalize(String cwd, String path) throws Exception {
+    public static String normalize(String cwd, String path) throws Exception {
         return PathPolicy.normalize(cwd, path);
     }
 
-    boolean isSharedName(String name) {
+    public boolean isSharedName(String name) {
         for (ServerConfig.Share s : config.shares) if (s.name.equals(name)) return true;
         return false;
     }
 
-    boolean isShadowUploadPath(String path) {
+    public boolean isShadowUploadPath(String path) {
         if (config.uploadFolder == null || path == null || path.equals("/")) return false;
         return path.lastIndexOf('/') == 0 && !isSharedName(path.substring(1));
     }
@@ -85,11 +89,11 @@ final class SafVfs {
         if (!removed.isEmpty()) notifySharesRemoved(removed);
     }
 
-    boolean isRoot(String path) {
+    public boolean isRoot(String path) {
         return path.equals("/");
     }
 
-    DocumentFile resolve(String path) throws Exception {
+    public DocumentFile resolve(String path) throws Exception {
         if (isRoot(path)) return null;
         String[] p = path.substring(1).split("/");
         for (ServerConfig.Share s : config.shares) {
@@ -120,7 +124,7 @@ final class SafVfs {
         throw new Exception("Not shared");
     }
 
-    DocumentFile parent(String path) throws Exception {
+    public DocumentFile parent(String path) throws Exception {
         int i = path.lastIndexOf('/');
         if (i <= 0) {
             if (isShadowUploadPath(path)) {
@@ -135,15 +139,15 @@ final class SafVfs {
         return p;
     }
 
-    String leaf(String path) {
+    public String leaf(String path) {
         return path.substring(path.lastIndexOf('/') + 1);
     }
 
-    boolean isDirectory(String path) throws Exception {
+    public boolean isDirectory(String path) throws Exception {
         return isRoot(path) || resolve(path).isDirectory();
     }
 
-    List<Entry> list(String path) throws Exception {
+    public List<Entry> list(String path) throws Exception {
         List<Entry> out = new ArrayList<>();
         if (isRoot(path)) {
             List<String> removed = new ArrayList<>();
@@ -181,7 +185,7 @@ final class SafVfs {
         return out;
     }
 
-    InputStream read(String path, long offset) throws Exception {
+    public InputStream read(String path, long offset) throws Exception {
         DocumentFile d = resolve(path);
         if (!d.isFile()) throw new Exception("Not a file");
         ParcelFileDescriptor p = ctx.getContentResolver().openFileDescriptor(d.getUri(), "r");
@@ -218,7 +222,7 @@ final class SafVfs {
      * Preflight capacity for primary local SAF volumes; remote/other providers do not report free space.
      * Stream writes remain authoritative and can fail when a provider runs out of space.
      */
-    void ensureFreeSpace(String virtualPath, long upcomingBytes) throws Exception {
+    public void ensureFreeSpace(String virtualPath, long upcomingBytes) throws Exception {
         ServerConfig.Share share = shareFor(virtualPath);
         Uri uri = Uri.parse(share.uri);
         if (!"com.android.externalstorage.documents".equals(uri.getAuthority())) return;
@@ -229,7 +233,7 @@ final class SafVfs {
             throw new Exception("Not enough free space for upload");
     }
 
-    void delete(String path, boolean directory) throws Exception {
+    public void delete(String path, boolean directory) throws Exception {
         if (path.equals("/")) throw new Exception("Cannot remove shared root");
         boolean topLevel = path.split("/").length <= 2 && !isShadowUploadPath(path);
         if (topLevel && directory) throw new Exception("Cannot remove shared folder root");
@@ -255,12 +259,12 @@ final class SafVfs {
         pruneMissingShares();
     }
 
-    void mkdir(String path) throws Exception {
+    public void mkdir(String path) throws Exception {
         DocumentFile p = parent(path);
         if (p.findFile(leaf(path)) != null || p.createDirectory(leaf(path)) == null) throw new Exception("Cannot create directory");
     }
 
-    void rename(String from, String to) throws Exception {
+    public void rename(String from, String to) throws Exception {
         boolean shadowPair = isShadowUploadPath(from) && isShadowUploadPath(to);
         if (!shadowPair && (from.split("/").length <= 2 || to.split("/").length <= 2 || !from.substring(0, from.lastIndexOf('/')).equals(to.substring(0, to.lastIndexOf('/')))))
             throw new Exception("Rename must remain within the same folder");
@@ -272,7 +276,7 @@ final class SafVfs {
      * Deterministic per-target staging document allows REST+STOR re-entry after interruptions.
      * SAF provider must support read/write seeking. Never edit the committed file in place.
      */
-    Upload stage(String path, String policy, long offset) throws Exception {
+    public Upload stage(String path, String policy, long offset) throws Exception {
         DocumentFile p = parent(path);
         String name = leaf(path);
         if (name.startsWith(".") || name.equals("..") || name.isEmpty()) throw new Exception("Invalid upload name");
@@ -301,7 +305,7 @@ final class SafVfs {
         return new Upload(p, tmp, prior, name, out, fd, policy, offset);
     }
 
-    void cleanupStaleUploads(long olderThan) throws Exception {
+    public void cleanupStaleUploads(long olderThan) throws Exception {
         List<String> removed = new ArrayList<>();
         for (ServerConfig.Share share : config.shares) {
             DocumentFile d = tryBase(share);
@@ -326,13 +330,13 @@ final class SafVfs {
         }
     }
 
-    static final class Entry {
-        final String name;
-        final boolean dir;
-        final long size;
-        final long modified;
+    public static final class Entry {
+        public final String name;
+        public final boolean dir;
+        public final long size;
+        public final long modified;
 
-        Entry(String name, boolean dir, long size, long modified) {
+        public Entry(String name, boolean dir, long size, long modified) {
             this.name = name;
             this.dir = dir;
             this.size = size;
@@ -342,13 +346,13 @@ final class SafVfs {
 
     final class Upload implements AutoCloseable {
         final FileOutputStream out;
-        final long offset;
+        public final long offset;
         private final DocumentFile parent, tmp, prior;
         private final String name, policy;
         private final ParcelFileDescriptor fd;
         private boolean done;
 
-        Upload(DocumentFile p, DocumentFile t, DocumentFile previous, String n, FileOutputStream o, ParcelFileDescriptor f, String mode, long offset) {
+        public Upload(DocumentFile p, DocumentFile t, DocumentFile previous, String n, FileOutputStream o, ParcelFileDescriptor f, String mode, long offset) {
             parent = p;
             tmp = t;
             prior = previous;
@@ -359,7 +363,7 @@ final class SafVfs {
             this.offset = offset;
         }
 
-        String commit() throws Exception {
+        public String commit() throws Exception {
             out.flush();
             out.getFD().sync();
             out.close();

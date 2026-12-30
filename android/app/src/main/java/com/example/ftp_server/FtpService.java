@@ -1,5 +1,12 @@
 package com.example.ftp_server;
 
+import com.example.ftp_server.config.ServerConfig;
+import com.example.ftp_server.events.NativeEvents;
+import com.example.ftp_server.network.NetworkWatcher;
+import com.example.ftp_server.server.FtpServer;
+import com.example.ftp_server.storage.DbHelper;
+import com.example.ftp_server.storage.ReconnectStore;
+
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -28,9 +35,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class FtpService extends Service {
-    static final String ACTION_START = "com.example.ftp_server.START";
-    static final String ACTION_STOP = "com.example.ftp_server.STOP";
-    static final String CONFIG = "config";
+    public static final String ACTION_START = "com.example.ftp_server.START";
+    public static final String ACTION_STOP = "com.example.ftp_server.STOP";
+    public static final String CONFIG = "config";
     private static final String CHANNEL = "ftp_running";
     private static final String REMINDER_CHANNEL = "ftp_reminders";
     private static final int REMINDER_NOTIF_ID = 1002;
@@ -96,35 +103,35 @@ public final class FtpService extends Service {
         return m;
     }
 
-    static boolean isRunning() {
+    public static boolean isRunning() {
         FtpService i = instance;
         return i != null && i.server != null;
     }
 
-    static boolean isStarting() {
+    public static boolean isStarting() {
         return starting;
     }
 
-    static void setStarting(boolean value) {
+    public static void setStarting(boolean value) {
         starting = value;
     }
 
-    static String currentConfig() {
+    public static String currentConfig() {
         FtpService i = instance;
         return i != null ? i.currentConfigJson : null;
     }
 
-    static boolean hasNotificationPermission(Context ctx) {
+    public static boolean hasNotificationPermission(Context ctx) {
         return Build.VERSION.SDK_INT < 33 ||
                 ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
 
-    static boolean isNotificationsEnabled(Context ctx) {
+    public static boolean isNotificationsEnabled(Context ctx) {
         if (!hasNotificationPermission(ctx)) return false;
         return ctx.getSharedPreferences(STATE_PREF, Context.MODE_PRIVATE).getBoolean(PREF_NOTIFICATIONS_ENABLED, true);
     }
 
-    static void setNotificationsEnabled(Context ctx, boolean enabled) {
+    public static void setNotificationsEnabled(Context ctx, boolean enabled) {
         ctx.getSharedPreferences(STATE_PREF, Context.MODE_PRIVATE).edit()
                 .putBoolean(PREF_NOTIFICATIONS_ENABLED, enabled)
                 .apply();
@@ -143,12 +150,12 @@ public final class FtpService extends Service {
         }
     }
 
-    static boolean isHourlyReminderEnabled(Context ctx) {
+    public static boolean isHourlyReminderEnabled(Context ctx) {
         if (!isNotificationsEnabled(ctx)) return false;
         return ctx.getSharedPreferences(STATE_PREF, Context.MODE_PRIVATE).getBoolean(PREF_HOURLY_REMINDER, true);
     }
 
-    static void setHourlyReminderEnabled(Context ctx, boolean enabled) {
+    public static void setHourlyReminderEnabled(Context ctx, boolean enabled) {
         ctx.getSharedPreferences(STATE_PREF, Context.MODE_PRIVATE).edit()
                 .putBoolean(PREF_HOURLY_REMINDER, enabled)
                 .apply();
@@ -172,22 +179,22 @@ public final class FtpService extends Service {
         return i != null && i.server != null ? i.server.summary() : stopped();
     }
 
-    static void updateUploadFolder(String json) throws Exception {
+    public static void updateUploadFolder(String json) throws Exception {
         FtpService i = instance;
         if (i != null && i.server != null) i.server.updateUploadFolder(json);
     }
 
-    static void updateShares(String json) throws Exception {
+    public static void updateShares(String json) throws Exception {
         FtpService i = instance;
         if (i != null && i.server != null) i.server.updateShares(json);
     }
 
-    static void disconnect(String id) {
+    public static void disconnect(String id) {
         FtpService i = instance;
         if (i != null && i.server != null) i.server.disconnect(id);
     }
 
-    static void cancelTransfer(String id) {
+    public static void cancelTransfer(String id) {
         FtpService i = instance;
         if (i != null && i.server != null) i.server.cancelTransfer(id);
     }
@@ -215,7 +222,7 @@ public final class FtpService extends Service {
         return name;
     }
 
-    static java.util.List<Map<String, String>> availableIpAddresses() {
+    public static java.util.List<Map<String, String>> availableIpAddresses() {
         java.util.List<Map<String, String>> results = new java.util.ArrayList<>();
         try {
             java.util.List<Object[]> candidates = new java.util.ArrayList<>();
@@ -242,7 +249,7 @@ public final class FtpService extends Service {
         return results;
     }
 
-    static String ipAddress() {
+    public static String ipAddress() {
         java.util.List<Map<String, String>> ips = availableIpAddresses();
         if (!ips.isEmpty()) return ips.get(0).get("ip");
         return "Unavailable (join Wi-Fi/hotspot)";
@@ -386,7 +393,7 @@ public final class FtpService extends Service {
         }
     }
 
-    void refreshNotification() {
+    public void refreshNotification() {
         FtpServer s = server;
         if (stopping || s == null) {
             cancelNotification();
@@ -398,7 +405,7 @@ public final class FtpService extends Service {
         }
     }
 
-    void broadcast() {
+    public void broadcast() {
         FtpServer s = server;
         boolean running = !stopping && s != null;
         Map<String, Object> m = running ? s.summary() : stopped();

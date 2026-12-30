@@ -1,4 +1,7 @@
-package com.example.ftp_server;
+package com.example.ftp_server.server;
+
+import com.example.ftp_server.config.ServerConfig;
+import com.example.ftp_server.storage.DbHelper;
 
 import android.os.SystemClock;
 
@@ -32,8 +35,8 @@ import javax.net.ssl.SSLSocket;
 /**
  * Minimal interoperable FTP/explicit-FTPS session. All authorization is native.
  */
-final class FtpSession implements Runnable, AutoCloseable {
-    final String id = UUID.randomUUID().toString();
+public final class FtpSession implements Runnable, AutoCloseable {
+    public final String id = UUID.randomUUID().toString();
     private final FtpServer server;
     private final long started = System.currentTimeMillis();
     private Socket control;
@@ -51,7 +54,7 @@ final class FtpSession implements Runnable, AutoCloseable {
     private volatile long transferStarted;
     private long lastEvent;
 
-    FtpSession(FtpServer server, Socket socket) throws Exception {
+    public FtpSession(FtpServer server, Socket socket) throws Exception {
         this.server = server;
         control = socket;
         initStreams();
@@ -62,7 +65,7 @@ final class FtpSession implements Runnable, AutoCloseable {
         writer = new BufferedWriter(new OutputStreamWriter(control.getOutputStream(), StandardCharsets.UTF_8));
     }
 
-    String ip() {
+    public String ip() {
         return control.getInetAddress().getHostAddress();
     }
 
@@ -705,7 +708,12 @@ final class FtpSession implements Runnable, AutoCloseable {
             outcome = "ok";
             reply(226, "Transfer complete");
         } catch (Exception e) {
-            reply(426, "Transfer interrupted");
+            if (cancelled) {
+                outcome = "cancelled";
+                reply(550, "Transfer cancelled by server");
+            } else {
+                reply(426, "Transfer interrupted");
+            }
         } finally {
             server.db.transfer(id, full, "download", count, outcome);
             server.db.log(DbHelper.LOG_DOWNLOAD, ip(), user, full, outcome, "Downloaded " + full + " (" + count + " bytes)");
@@ -783,7 +791,14 @@ final class FtpSession implements Runnable, AutoCloseable {
             outcome = "ok";
             reply(226, "Transfer complete");
         } catch (Exception e) {
-            reply(426, "Upload failed: " + safeMessage(e.getMessage()));
+            if (cancelled) {
+                outcome = "cancelled";
+                reply(550, "Transfer cancelled by server");
+            } else if (e.getMessage() != null && e.getMessage().contains("Upload size limit exceeded")) {
+                reply(552, safeMessage(e.getMessage()));
+            } else {
+                reply(426, "Upload failed: " + safeMessage(e.getMessage()));
+            }
         } finally {
             server.db.transfer(id, full, "upload", count, outcome);
             server.db.log(DbHelper.LOG_UPLOAD, ip(), user, full, outcome, "Uploaded " + full + " (" + count + " bytes)");
@@ -795,7 +810,7 @@ final class FtpSession implements Runnable, AutoCloseable {
         }
     }
 
-    void cancelTransfer() {
+    public void cancelTransfer() {
         cancelled = true;
         try {
             if (data != null) data.close();

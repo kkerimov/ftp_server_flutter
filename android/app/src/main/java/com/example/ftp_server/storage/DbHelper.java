@@ -1,4 +1,4 @@
-package com.example.ftp_server;
+package com.example.ftp_server.storage;
 
 import android.content.Context;
 import android.database.Cursor;
@@ -9,7 +9,7 @@ import android.content.ContentValues;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-final class DbHelper extends SQLiteOpenHelper {
+public final class DbHelper extends SQLiteOpenHelper {
     public static final int LOG_CLIENT_CONNECTED = 100;
     public static final int LOG_LOGIN_SUCCESS = 101;
     public static final int LOG_LOGIN_FAILED = 102;
@@ -30,7 +30,7 @@ final class DbHelper extends SQLiteOpenHelper {
     public static final int LOG_CONNECTION_REJECTED = 303;
     public static final int LOG_NETWORK_CHANGED = 304;
 
-    DbHelper(Context ctx) {
+    public DbHelper(Context ctx) {
         super(ctx, "ftp_activity.db", null, 1);
     }
 
@@ -55,7 +55,7 @@ final class DbHelper extends SQLiteOpenHelper {
         // if (oldVersion < 2) { ... }
     }
 
-    synchronized void log(String type, String ip, String user, String path, String result, String message) {
+    public synchronized void log(String type, String ip, String user, String path, String result, String message) {
         ContentValues v = new ContentValues();
         v.put("time", System.currentTimeMillis());
         v.put("type", type);
@@ -67,11 +67,11 @@ final class DbHelper extends SQLiteOpenHelper {
         getWritableDatabase().insert("logs", null, v);
     }
 
-    synchronized void log(int type, String ip, String user, String path, String result, String message) {
+    public synchronized void log(int type, String ip, String user, String path, String result, String message) {
         log(String.valueOf(type), ip, user, path, result, message);
     }
 
-    synchronized void startSession(String id, String ip, int port) {
+    public synchronized void startSession(String id, String ip, int port) {
         ContentValues v = new ContentValues();
         v.put("id", id);
         v.put("ip", ip);
@@ -80,13 +80,13 @@ final class DbHelper extends SQLiteOpenHelper {
         getWritableDatabase().insert("sessions", null, v);
     }
 
-    synchronized void auth(String id, String user) {
+    public synchronized void auth(String id, String user) {
         ContentValues v = new ContentValues();
         v.put("username", user);
         getWritableDatabase().update("sessions", v, "id=?", new String[]{id});
     }
 
-    synchronized void endSession(String id, long uploaded, long downloaded) {
+    public synchronized void endSession(String id, long uploaded, long downloaded) {
         ContentValues v = new ContentValues();
         v.put("ended", System.currentTimeMillis());
         v.put("uploaded", uploaded);
@@ -94,7 +94,7 @@ final class DbHelper extends SQLiteOpenHelper {
         getWritableDatabase().update("sessions", v, "id=?", new String[]{id});
     }
 
-    synchronized void transfer(String session, String path, String direction, long bytes, String outcome) {
+    public synchronized void transfer(String session, String path, String direction, long bytes, String outcome) {
         ContentValues v = new ContentValues();
         v.put("session_id", session);
         v.put("path", path);
@@ -109,7 +109,7 @@ final class DbHelper extends SQLiteOpenHelper {
         return queryFiltered(table, limit, offset, search, "", "", 0, 0);
     }
 
-    synchronized JSONArray queryFiltered(String table, int limit, int offset, String search, String eventType, String status, long from, long to) throws Exception {
+    public synchronized JSONArray queryFiltered(String table, int limit, int offset, String search, String eventType, String status, long from, long to) throws Exception {
         if (!table.equals("logs") && !table.equals("sessions") && !table.equals("transfers"))
             throw new IllegalArgumentException("Bad table");
         if (table.equals("sessions")) {
@@ -173,17 +173,17 @@ final class DbHelper extends SQLiteOpenHelper {
         return a;
     }
 
-    synchronized void clearLogs() {
+    public synchronized void clearLogs() {
         getWritableDatabase().delete("logs", null, null);
     }
 
-    synchronized void closeAllActiveSessions() {
+    public synchronized void closeAllActiveSessions() {
         ContentValues v = new ContentValues();
         v.put("ended", System.currentTimeMillis());
         getWritableDatabase().update("sessions", v, "ended IS NULL", null);
     }
 
-    synchronized void retention(int days) {
+    public synchronized void retention(int days) {
         long cutoff = System.currentTimeMillis() - Math.max(1, days) * 86400000L;
         getWritableDatabase().delete("logs", "time < ?", new String[]{String.valueOf(cutoff)});
         getWritableDatabase().delete("sessions", "started < ?", new String[]{String.valueOf(cutoff)});

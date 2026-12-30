@@ -1,10 +1,13 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import 'app_state.dart';
-import 'app_theme.dart';
-import 'screens.dart';
-import 'strings.dart';
+import '../localization/app_translations.dart';
+import '../state/app_state.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common_widgets.dart';
 
 class HistoryWidget extends StatefulWidget {
   final AppState s;
@@ -43,7 +46,7 @@ class HistoryWidgetState extends State<HistoryWidget> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                tr(s, 'history'),
+                translate.history,
                 style: Theme.of(
                   context,
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
@@ -58,7 +61,7 @@ class HistoryWidgetState extends State<HistoryWidget> {
           builder: (context, snap) {
             if (!snap.hasData) return const Center(child: CircularProgressIndicator());
             if (snap.data!.isEmpty)
-              return Card(child: ListTile(title: Text(tr(s, 'noPreviousSessions'))));
+              return Card(child: ListTile(title: Text(translate.noPreviousSessions)));
             return Column(
               children: snap.data!.map((e) {
                 final active = e['ended'] == null && s.running;
@@ -73,7 +76,7 @@ class HistoryWidgetState extends State<HistoryWidget> {
                         color: active ? AppTheme.successColor : colors.outline,
                       ),
                       title: Text(
-                        '${e['ip'] ?? ''} · ${e['username'] ?? tr(s, 'guest')}',
+                        '${e['ip'] ?? ''} · ${e['username'] ?? translate.guest}',
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(moment(s, (e['started'] as num?)?.toInt() ?? 0)),
@@ -86,7 +89,7 @@ class HistoryWidgetState extends State<HistoryWidget> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          active ? tr(s, 'running') : tr(s, 'stopped'),
+                          active ? translate.running : translate.stopped,
                           style: TextStyle(
                             fontSize: 12,
                             color: active ? AppTheme.successColor : colors.onSurfaceVariant,
@@ -115,7 +118,7 @@ void showSessionDetailsDialog(BuildContext context, AppState s, Map<String, dyna
     context: context,
     builder: (context) {
       return AlertDialog(
-        title: Text(tr(s, 'sessionDetails')),
+        title: Text(translate.sessionDetails),
         content: SingleChildScrollView(
           child: ListBody(
             children: [
@@ -123,9 +126,9 @@ void showSessionDetailsDialog(BuildContext context, AppState s, Map<String, dyna
               _historyDetailRow(s, 'logIp', session['ip']?.toString() ?? '—'),
               if (session['port'] != null)
                 _historyDetailRow(s, 'port', session['port'].toString()),
-              _historyDetailRow(s, 'logUsername', session['username'] ?? tr(s, 'guest')),
+              _historyDetailRow(s, 'logUsername', session['username'] ?? translate.guest),
               _historyDetailRow(s, 'sessionStarted', moment(s, started)),
-              _historyDetailRow(s, 'sessionEnded', active ? tr(s, 'running') : (ended != null ? moment(s, ended) : tr(s, 'stopped'))),
+              _historyDetailRow(s, 'sessionEnded', active ? translate.running : (ended != null ? moment(s, ended) : translate.stopped)),
               _historyDetailRow(s, 'uploaded', sizeText((session['uploaded'] as num?) ?? 0)),
               _historyDetailRow(s, 'downloaded', sizeText((session['downloaded'] as num?) ?? 0)),
             ],
@@ -134,7 +137,7 @@ void showSessionDetailsDialog(BuildContext context, AppState s, Map<String, dyna
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(tr(s, 'close')),
+            child: Text(translate.close),
           ),
         ],
       );
@@ -149,7 +152,7 @@ Widget _historyDetailRow(AppState s, String labelKey, String value) {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          tr(s, labelKey),
+          translate.byKey(labelKey),
           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
         ),
         const SizedBox(height: 2),
@@ -171,7 +174,7 @@ class HistoryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr(s, 'history'))),
+      appBar: AppBar(title: Text(translate.history)),
       body: pageList([
         HistoryWidget(s),
       ]),
@@ -239,7 +242,7 @@ class _LogsPageState extends State<LogsPage> {
             child: TextField(
               controller: searchController,
               decoration: InputDecoration(
-                hintText: tr(s, 'search'),
+                hintText: translate.search,
                 prefixIcon: const Icon(Icons.search_rounded),
               ),
               onSubmitted: (_) {
@@ -250,15 +253,15 @@ class _LogsPageState extends State<LogsPage> {
           ),
           const SizedBox(width: 6),
           IconButton.filledTonal(
-            tooltip: tr(s, 'refresh'),
+            tooltip: translate.refresh,
             onPressed: reload,
             icon: const Icon(Icons.refresh_rounded),
           ),
           const SizedBox(width: 4),
           IconButton.filledTonal(
-            tooltip: tr(s, 'clear'),
+            tooltip: translate.clear,
             onPressed: () async {
-              if (await confirm(context, tr(s, 'confirmClearLogs'), s)) {
+              if (await confirm(context, translate.confirmClearLogs, s)) {
                 await s.clearLogs();
                 offset = 0;
                 reload();
@@ -278,7 +281,7 @@ class _LogsPageState extends State<LogsPage> {
             icon: const Icon(Icons.date_range_outlined, size: 18),
             label: Text(
               dateRange == null
-                  ? tr(s, 'dateFilter')
+                  ? translate.dateFilter
                   : '${DateFormat('yyyy-MM-dd').format(dateRange!.start)} – ${DateFormat('yyyy-MM-dd').format(dateRange!.end)}',
             ),
             onPressed: () async {
@@ -301,14 +304,14 @@ class _LogsPageState extends State<LogsPage> {
                 offset = 0;
                 reload();
               },
-              child: Text(tr(s, 'clear')),
+              child: Text(translate.clear),
             ),
           DropdownButton<String>(
             value: resultStatus,
             items: ['', 'ok', 'error', 'denied', 'info']
                 .map(
                   (v) =>
-                      DropdownMenuItem(value: v, child: Text(v.isEmpty ? tr(s, 'allStatuses') : tr(s, 'status_$v'))),
+                      DropdownMenuItem(value: v, child: Text(v.isEmpty ? translate.allStatuses : translate.byKey('status_$v'))),
                 )
                 .toList(),
             onChanged: (v) {
@@ -328,7 +331,7 @@ class _LogsPageState extends State<LogsPage> {
                 .map(
                   (v) => DropdownMenuItem(
                     value: v,
-                    child: Text(v.isEmpty ? tr(s, 'allEventTypes') : formatLogType(s, v)),
+                    child: Text(v.isEmpty ? translate.allEventTypes : formatLogType(s, v)),
                   ),
                 )
                 .toList(),
@@ -366,7 +369,7 @@ class _LogsPageState extends State<LogsPage> {
                       child: Icon(Icons.receipt_long_rounded, size: 32, color: colors.outline),
                     ),
                     const SizedBox(height: 10),
-                    Text(tr(s, 'noLogs'), style: TextStyle(color: colors.onSurfaceVariant)),
+                    Text(translate.noLogs, style: TextStyle(color: colors.onSurfaceVariant)),
                   ],
                 ),
               ),
@@ -427,7 +430,7 @@ class _LogsPageState extends State<LogsPage> {
                         [
                           '${moment(s, (e['time'] as num?)?.toInt() ?? 0)}${(e['ip'] ?? '').toString().isNotEmpty ? ' · ${e['ip']}' : ''}${(e['username'] ?? '').toString().isNotEmpty ? ' · ${e['username']}' : ''}',
                           if ((e['path'] ?? '').toString().isNotEmpty)
-                            trf(s, 'filePathLine', {'path': e['path']}),
+                            translate.format('filePathLine', {'path': e['path']}),
                           if ((e['message'] ?? '').toString().isNotEmpty) e['message'].toString(),
                         ].join('\n'),
                         maxLines: 4,
@@ -448,7 +451,7 @@ class _LogsPageState extends State<LogsPage> {
                             reload();
                           }
                         : null,
-                    child: Text(tr(s, 'previous')),
+                    child: Text(translate.previous),
                   ),
                   TextButton(
                     onPressed: entries.length == 50
@@ -457,7 +460,7 @@ class _LogsPageState extends State<LogsPage> {
                             reload();
                           }
                         : null,
-                    child: Text(tr(s, 'next')),
+                    child: Text(translate.next),
                   ),
                 ],
               ),
@@ -471,9 +474,9 @@ class _LogsPageState extends State<LogsPage> {
 
 String formatLogType(AppState s, dynamic rawType) {
   final typeStr = rawType?.toString() ?? '';
-  if (typeStr.isEmpty) return tr(s, 'event');
+  if (typeStr.isEmpty) return translate.event;
   final key = 'log_type_$typeStr';
-  final translated = tr(s, key);
+  final translated = translate.byKey(key);
   return translated != key ? translated : typeStr;
 }
 
@@ -488,7 +491,7 @@ void showLogDetailsDialog(BuildContext context, AppState s, Map<String, dynamic>
     context: context,
     builder: (context) {
       return AlertDialog(
-        title: Text(tr(s, 'operationDetails')),
+        title: Text(translate.operationDetails),
         content: SingleChildScrollView(
           child: ListBody(
             children: [
@@ -511,7 +514,7 @@ void showLogDetailsDialog(BuildContext context, AppState s, Map<String, dynamic>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(tr(s, 'close')),
+            child: Text(translate.close),
           ),
         ],
       );
@@ -526,7 +529,7 @@ Widget _logDetailRow(AppState s, String labelKey, String value) {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          tr(s, labelKey),
+          translate.byKey(labelKey),
           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
         ),
         const SizedBox(height: 2),

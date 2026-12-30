@@ -1,5 +1,10 @@
 package com.example.ftp_server;
 
+import com.example.ftp_server.config.ServerConfig;
+import com.example.ftp_server.network.NetworkWatcher;
+import com.example.ftp_server.storage.ReconnectStore;
+import com.example.ftp_server.storage.WidgetConfigStore;
+
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -21,11 +26,11 @@ import java.util.List;
 import java.util.Map;
 
 public class FtpWidgetProvider extends AppWidgetProvider {
-    static final String ACTION_TOGGLE = "com.example.ftp_server.WIDGET_TOGGLE";
-    static final String ACTION_COPY = "com.example.ftp_server.WIDGET_COPY";
-    static final String ACTION_UPDATE = "com.example.ftp_server.WIDGET_UPDATE";
+    public static final String ACTION_TOGGLE = "com.example.ftp_server.WIDGET_TOGGLE";
+    public static final String ACTION_COPY = "com.example.ftp_server.WIDGET_COPY";
+    public static final String ACTION_UPDATE = "com.example.ftp_server.WIDGET_UPDATE";
 
-    static void updateAll(Context context) {
+    public static void updateAll(Context context) {
         try {
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             ComponentName cn = new ComponentName(context, FtpWidgetProvider.class);

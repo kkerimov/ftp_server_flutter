@@ -1,4 +1,10 @@
-package com.example.ftp_server;
+package com.example.ftp_server.server;
+
+import com.example.ftp_server.FtpService;
+import com.example.ftp_server.config.IpRules;
+import com.example.ftp_server.config.ServerConfig;
+import com.example.ftp_server.events.NativeEvents;
+import com.example.ftp_server.storage.DbHelper;
 
 import android.content.Context;
 import android.net.Uri;
@@ -25,15 +31,15 @@ import javax.net.ssl.SSLContext;
 /**
  * Standalone native backend: no Flutter engine or activity is required after startup.
  */
-final class FtpServer implements AutoCloseable {
-    final Context context;
-    final ServerConfig config;
-    final DbHelper db;
-    final SafVfs fs;
-    final Semaphore transfers;
-    final ConcurrentHashMap<String, FtpSession> clients = new ConcurrentHashMap<>();
+public final class FtpServer implements AutoCloseable {
+    public final Context context;
+    public final ServerConfig config;
+    public final DbHelper db;
+    public final SafVfs fs;
+    public final Semaphore transfers;
+    public final ConcurrentHashMap<String, FtpSession> clients = new ConcurrentHashMap<>();
     final ConcurrentHashMap<String, Attempt> failedLogins = new ConcurrentHashMap<>();
-    final Set<String> sessionUploads = ConcurrentHashMap.newKeySet();
+    public final Set<String> sessionUploads = ConcurrentHashMap.newKeySet();
     private final java.util.concurrent.atomic.AtomicLong totalUploaded = new java.util.concurrent.atomic.AtomicLong();
     private final java.util.concurrent.atomic.AtomicLong totalDownloaded = new java.util.concurrent.atomic.AtomicLong();
     private final ExecutorService worker = Executors.newCachedThreadPool();
@@ -44,7 +50,7 @@ final class FtpServer implements AutoCloseable {
     private ServerSocket listener;
     private SSLContext tls;
     private Thread acceptThread;
-    FtpServer(Context context, ServerConfig config, DbHelper db, Runnable changed) throws Exception {
+    public FtpServer(Context context, ServerConfig config, DbHelper db, Runnable changed) throws Exception {
         this.context = context.getApplicationContext();
         this.config = config;
         this.db = db;
@@ -54,11 +60,11 @@ final class FtpServer implements AutoCloseable {
         if (config.ftps) tls = makeTlsContext();
     }
 
-    void addUploaded(long bytes) {
+    public void addUploaded(long bytes) {
         totalUploaded.addAndGet(bytes);
     }
 
-    void addDownloaded(long bytes) {
+    public void addDownloaded(long bytes) {
         totalDownloaded.addAndGet(bytes);
     }
 
@@ -80,11 +86,11 @@ final class FtpServer implements AutoCloseable {
         return result;
     }
 
-    SSLContext tlsContext() {
+    public SSLContext tlsContext() {
         return tls;
     }
 
-    synchronized void start() throws Exception {
+    public synchronized void start() throws Exception {
         if (running) return;
         db.closeAllActiveSessions();
         listener = new ServerSocket(config.port, 50);
@@ -99,11 +105,11 @@ final class FtpServer implements AutoCloseable {
         changed.run();
     }
 
-    void recordSessionUpload(String virtualPath) {
+    public void recordSessionUpload(String virtualPath) {
         if (virtualPath != null) sessionUploads.add(virtualPath);
     }
 
-    boolean isVisibleInUploads(String virtualPath, long fileLastModified) {
+    public boolean isVisibleInUploads(String virtualPath, long fileLastModified) {
         if (config.includePreviousUploadFiles) return true;
         if (sessionUploads.contains(virtualPath)) return true;
         return fileLastModified >= sessionCutoffMs;
@@ -168,12 +174,12 @@ final class FtpServer implements AutoCloseable {
         return b.length == 16 && ((b[0] & 0xfe) == 0xfc);
     }
 
-    boolean isBlocked(String ip) {
+    public boolean isBlocked(String ip) {
         Attempt a = failedLogins.get(ip);
         return a != null && a.blockedUntil > System.currentTimeMillis();
     }
 
-    void failed(String ip) {
+    public void failed(String ip) {
         failedLogins.compute(ip, (k, v) -> {
             if (v == null) v = new Attempt();
             if (v.blockedUntil < System.currentTimeMillis() && v.count >= 5) v.count = 0;
@@ -185,26 +191,26 @@ final class FtpServer implements AutoCloseable {
         });
     }
 
-    void succeeded(String ip) {
+    public void succeeded(String ip) {
         failedLogins.remove(ip);
     }
 
-    void error(String message) {
+    public void error(String message) {
         db.log(DbHelper.LOG_SERVER_ERROR, null, null, null, "error", message);
         event("error", Map.of("message", message));
     }
 
-    void event(String type, Map<String, Object> payload) {
+    public void event(String type, Map<String, Object> payload) {
         Map<String, Object> m = new HashMap<>(payload);
         m.put("type", type);
         NativeEvents.send(m);
     }
 
-    void changed() {
+    public void changed() {
         changed.run();
     }
 
-    Map<String, Object> summary() {
+    public Map<String, Object> summary() {
         List<Map<String, Object>> list = new ArrayList<>();
         for (FtpSession c : clients.values()) list.add(c.summary());
         Map<String, Object> m = new HashMap<>();
@@ -224,22 +230,22 @@ final class FtpServer implements AutoCloseable {
         return m;
     }
 
-    void updateUploadFolder(String json) throws Exception {
+    public void updateUploadFolder(String json) throws Exception {
         config.setUploadFolder(json);
         changed.run();
     }
 
-    void updateShares(String json) throws Exception {
+    public void updateShares(String json) throws Exception {
         config.replaceShares(new org.json.JSONArray(json));
         changed.run();
     }
 
-    void disconnect(String id) {
+    public void disconnect(String id) {
         FtpSession s = clients.get(id);
         if (s != null) s.close();
     }
 
-    void cancelTransfer(String id) {
+    public void cancelTransfer(String id) {
         FtpSession s = clients.get(id);
         if (s != null) s.cancelTransfer();
     }
@@ -259,8 +265,8 @@ final class FtpServer implements AutoCloseable {
         changed.run();
     }
 
-    static final class Attempt {
-        int count;
-        long blockedUntil;
+    public static final class Attempt {
+        public int count;
+        public long blockedUntil;
     }
 }

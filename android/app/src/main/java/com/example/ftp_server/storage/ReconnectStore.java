@@ -1,4 +1,4 @@
-package com.example.ftp_server;
+package com.example.ftp_server.storage;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -18,7 +18,7 @@ import javax.crypto.spec.GCMParameterSpec;
  * Stores auto-reconnect preference, interruption flag, and encrypted server config
  * isolated in Android Keystore.
  */
-final class ReconnectStore {
+public final class ReconnectStore {
     private static final String NAME = "ftp_reconnect_options";
     private static final String KEY = "ftp-reconnect-config-key";
     private static final String PREF_ENABLED = "autoReconnect";
@@ -26,11 +26,11 @@ final class ReconnectStore {
     private static final String PREF_PAYLOAD = "payload";
     private static final String PREF_IV = "iv";
 
-    static boolean isEnabled(Context c) {
+    public static boolean isEnabled(Context c) {
         return c.getSharedPreferences(NAME, Context.MODE_PRIVATE).getBoolean(PREF_ENABLED, false);
     }
 
-    static void setEnabled(Context c, boolean enabled) {
+    public static void setEnabled(Context c, boolean enabled) {
         SharedPreferences.Editor editor = c.getSharedPreferences(NAME, Context.MODE_PRIVATE).edit()
                 .putBoolean(PREF_ENABLED, enabled);
         if (!enabled) {
@@ -41,17 +41,17 @@ final class ReconnectStore {
         editor.apply();
     }
 
-    static boolean isStoppedByNetworkLoss(Context c) {
+    public static boolean isStoppedByNetworkLoss(Context c) {
         return c.getSharedPreferences(NAME, Context.MODE_PRIVATE).getBoolean(PREF_STOPPED_BY_NETWORK, false);
     }
 
-    static void setStoppedByNetworkLoss(Context c, boolean value) {
+    public static void setStoppedByNetworkLoss(Context c, boolean value) {
         c.getSharedPreferences(NAME, Context.MODE_PRIVATE).edit()
                 .putBoolean(PREF_STOPPED_BY_NETWORK, value)
                 .apply();
     }
 
-    static void resetFlag(Context c) {
+    public static void resetFlag(Context c) {
         setStoppedByNetworkLoss(c, false);
     }
 
@@ -68,7 +68,7 @@ final class ReconnectStore {
         return gen.generateKey();
     }
 
-    static void saveConfig(Context c, String config) {
+    public static void saveConfig(Context c, String config) {
         if (config == null || config.isEmpty()) return;
         try {
             Cipher aes = Cipher.getInstance("AES/GCM/NoPadding");
@@ -83,7 +83,7 @@ final class ReconnectStore {
         }
     }
 
-    static String loadConfig(Context c) {
+    public static String loadConfig(Context c) {
         SharedPreferences p = c.getSharedPreferences(NAME, Context.MODE_PRIVATE);
         String data = p.getString(PREF_PAYLOAD, null);
         String iv = p.getString(PREF_IV, null);
@@ -98,7 +98,7 @@ final class ReconnectStore {
         }
     }
 
-    static void clearConfig(Context c) {
+    public static void clearConfig(Context c) {
         c.getSharedPreferences(NAME, Context.MODE_PRIVATE).edit()
                 .remove(PREF_PAYLOAD)
                 .remove(PREF_IV)

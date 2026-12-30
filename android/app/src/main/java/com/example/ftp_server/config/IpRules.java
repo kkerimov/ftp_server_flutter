@@ -1,4 +1,4 @@
-package com.example.ftp_server;
+package com.example.ftp_server.config;
 
 import java.net.InetAddress;
 import java.util.ArrayList;
@@ -7,8 +7,8 @@ import java.util.List;
 /**
  * Strict IP/CIDR matcher: never performs DNS lookups.
  */
-final class IpRules {
-    static List<Range> parse(String rules) throws Exception {
+public final class IpRules {
+    public static List<Range> parse(String rules) throws Exception {
         List<Range> result = new ArrayList<>();
         if (rules == null || rules.trim().isEmpty()) return result;
         for (String item : rules.split("[,\\n]")) {
@@ -37,32 +37,32 @@ final class IpRules {
         return result;
     }
 
-    static boolean isBlocked(InetAddress ip, String blocks) throws Exception {
+    public static boolean isBlocked(InetAddress ip, String blocks) throws Exception {
         for (Range r : parse(blocks)) if (r.matches(ip)) return true;
         return false;
     }
 
-    static boolean isAllowed(InetAddress ip, String allows) throws Exception {
+    public static boolean isAllowed(InetAddress ip, String allows) throws Exception {
         List<Range> allow = parse(allows);
         if (allow.isEmpty()) return true;
         for (Range r : allow) if (r.matches(ip)) return true;
         return false;
     }
 
-    static boolean permits(InetAddress ip, String allows, String blocks) throws Exception {
+    public static boolean permits(InetAddress ip, String allows, String blocks) throws Exception {
         return !isBlocked(ip, blocks) && isAllowed(ip, allows);
     }
 
-    static final class Range {
+    public static final class Range {
         final byte[] bytes;
-        final int prefix;
+        public final int prefix;
 
         Range(byte[] bytes, int prefix) {
             this.bytes = bytes;
             this.prefix = prefix;
         }
 
-        boolean matches(InetAddress ip) {
+        public boolean matches(InetAddress ip) {
             byte[] a = ip.getAddress();
             if (a.length != bytes.length) return false;
             int full = prefix / 8, rem = prefix % 8;

@@ -3,13 +3,14 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'settings.dart';
-import 'strings.dart';
+import '../localization/app_translations.dart';
+import '../models/models.dart';
+import '../screens/settings_page.dart';
 
 class FtpNative {
   static const methods = MethodChannel('ftp_server/methods');
@@ -19,35 +20,6 @@ class FtpNative {
       methods.invokeMethod<T>(method, args);
 }
 
-class ShareEntry {
-  final String name, uri;
-  final bool tree;
-
-  const ShareEntry(this.name, this.uri, this.tree);
-
-  factory ShareEntry.fromJson(Map<String, dynamic> j) =>
-      ShareEntry(j['name'] as String, j['uri'] as String, j['tree'] as bool? ?? true);
-
-  Map<String, Object> toJson() => {'name': name, 'uri': uri, 'tree': tree};
-}
-
-class ClientInfo {
-  final String id, ip, username, transferFile, transferDirection;
-  final int port, connectedAt, uploaded, downloaded, transferBytes, transferSize;
-
-  ClientInfo(Map<dynamic, dynamic> m)
-    : id = (m['id'] ?? '').toString(),
-      ip = (m['ip'] ?? '').toString(),
-      username = (m['username'] ?? '').toString(),
-      transferFile = (m['transferFile'] ?? '').toString(),
-      transferDirection = (m['transferDirection'] ?? '').toString(),
-      port = (m['port'] as num?)?.toInt() ?? 0,
-      connectedAt = (m['connectedAt'] as num?)?.toInt() ?? 0,
-      uploaded = (m['uploaded'] as num?)?.toInt() ?? 0,
-      downloaded = (m['downloaded'] as num?)?.toInt() ?? 0,
-      transferBytes = (m['transferBytes'] as num?)?.toInt() ?? 0,
-      transferSize = (m['transferSize'] as num?)?.toInt() ?? 0;
-}
 
 class AppState extends ChangeNotifier with WidgetsBindingObserver {
   static const int privacyVersion = 1;
@@ -226,6 +198,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> initialize() async {
     WidgetsBinding.instance.addObserver(this);
     preferences = await SharedPreferences.getInstance();
+    translate.setLanguage(language);
     accepted = (preferences.getInt('privacyVersion') ?? 0) >= privacyVersion;
     setupComplete = preferences.getBool('setupComplete') ?? false;
     notificationRejected = preferences.getBool('notificationRejected') ?? false;
@@ -314,7 +287,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       downloadRate = (raw['averageDownloadSpeed'] as num?)?.toInt() ?? 0;
       if (!running) liveTransfers.clear();
     } else if (type == 'error') {
-      lastError = (raw['message'] ?? tr(this, 'serverError')).toString();
+      lastError = (raw['message'] ?? translate.serverError).toString();
       starting = false;
       running = false;
     } else if (type == 'transfer') {
@@ -362,6 +335,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> saveString(String key, String value) async {
     await preferences.setString(key, value);
+    if (key == 'language') translate.setLanguage(value);
     await syncWidgetConfig();
     notifyListeners();
   }
@@ -454,7 +428,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final results = await FtpNative.call<List<dynamic>>('pickTree');
     if (results == null || results.isEmpty) return;
     final item = ShareEntry.fromJson(Map<String, dynamic>.from(results.first as Map));
-    if (!item.tree) throw StateError(tr(this, 'chooseFolderNotFile'));
+    if (!item.tree) throw StateError(translate.chooseFolderNotFile);
     uploadFolder = ShareEntry(item.name, item.uri, true);
     await preferences.setString('uploadFolder', jsonEncode(uploadFolder!.toJson()));
     if (running)
@@ -474,7 +448,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> openUploadFolder() async {
-    if (uploadFolder == null) throw StateError(tr(this, 'selectUploadFolderFirst'));
+    if (uploadFolder == null) throw StateError(translate.selectUploadFolderFirst);
     await FtpNative.call<bool>('openUploadFolder', {'uri': uploadFolder!.uri});
   }
 
@@ -509,14 +483,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         if (uploadInvalid) 'Uploads',
       ];
       if (uploadInvalid) {
-        lastError = trf(this, 'storageAccessRevokedError', {'names': revokedNames.join(', ')});
+        lastError = translate.format('storageAccessRevokedError', {'names': revokedNames.join(', ')});
         notifyListeners();
         return false;
       }
       if (missingShareUris.isNotEmpty) notifyListeners();
       return true;
     } catch (e) {
-      lastError = trf(this, 'storageAccessCheckFailed', {'error': e});
+      lastError = translate.format('storageAccessCheckFailed', {'error': e});
       notifyListeners();
       return false;
     }
@@ -623,19 +597,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (running || starting) return;
     await refresh();
     if (availableIps.isEmpty) {
-      throw StateError(tr(this, 'wifiRequired'));
+      throw StateError(translate.wifiRequired);
     }
-    if (port < 1024 || port > 65535) throw StateError(tr(this, 'portRangeError'));
+    if (port < 1024 || port > 65535) throw StateError(translate.portRangeError);
     if (shares.isEmpty && uploadFolder == null)
-      throw StateError(tr(this, 'chooseSharesOrUploadFolder'));
+      throw StateError(translate.chooseSharesOrUploadFolder);
     if (upload && uploadFolder == null)
-      throw StateError(tr(this, 'selectUploadFolderBeforeUploads'));
-    if (!await checkPersistedAccess()) throw StateError(tr(this, 'regrantFolderAccess'));
+      throw StateError(translate.selectUploadFolderBeforeUploads);
+    if (!await checkPersistedAccess()) throw StateError(translate.regrantFolderAccess);
     final password = isPro ? (await secure.read(key: 'ftpPassword') ?? '') : defaultPassword;
     activePassword = password;
-    if (!anonymous && password.isEmpty) throw StateError(tr(this, 'setPasswordError'));
+    if (!anonymous && password.isEmpty) throw StateError(translate.setPasswordError);
     final perm = await permissions();
-    if (perm['network'] != true) throw StateError(tr(this, 'localNetworkRequired'));
+    if (perm['network'] != true) throw StateError(translate.localNetworkRequired);
     starting = true;
     lastError = '';
     notifyListeners();
@@ -652,7 +626,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         throw StateError(
           lastError.isNotEmpty
               ? lastError
-              : tr(this, 'ftpServiceNotStarted'),
+              : translate.ftpServiceNotStarted,
         );
     } catch (e) {
       starting = false;

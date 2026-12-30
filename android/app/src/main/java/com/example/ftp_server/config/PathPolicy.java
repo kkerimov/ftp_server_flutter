@@ -1,4 +1,4 @@
-package com.example.ftp_server;
+package com.example.ftp_server.config;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -6,11 +6,11 @@ import java.util.List;
 /**
  * Pure-Java, testable canonicalization of client-visible paths (not filesystem paths).
  */
-final class PathPolicy {
+public final class PathPolicy {
     private PathPolicy() {
     }
 
-    static String normalize(String cwd, String path) throws Exception {
+    public static String normalize(String cwd, String path) throws Exception {
         if (path == null || path.indexOf('\u0000') >= 0 || path.indexOf('\\') >= 0) throw new Exception("Invalid path");
         String joined = path.startsWith("/") ? path : cwd + "/" + path;
         List<String> parts = new ArrayList<>();

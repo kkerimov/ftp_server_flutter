@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-import 'app_state.dart';
-import 'history.dart';
-import 'screens.dart';
-import 'strings.dart';
+import '../localization/app_translations.dart';
+import '../state/app_state.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common_widgets.dart';
+import 'logs_page.dart';
 
 class DevicesWidget extends StatefulWidget {
   final AppState s;
@@ -36,7 +37,7 @@ class DevicesWidgetState extends State<DevicesWidget> {
             iconBadge(context, Icons.devices_rounded, size: 18),
             const SizedBox(width: 10),
             Text(
-              '${tr(s, 'connected')} · ${s.clients.length}',
+              '${translate.connected} · ${s.clients.length}',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
             ),
           ],
@@ -58,7 +59,7 @@ class DevicesWidgetState extends State<DevicesWidget> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    tr(s, 'noClients'),
+                    translate.noClients,
                     style: TextStyle(color: colors.onSurfaceVariant, fontWeight: FontWeight.w500),
                   ),
                 ],
@@ -80,8 +81,8 @@ class DevicesWidgetState extends State<DevicesWidget> {
                 subtitle: Text('${d.username} · ${moment(s, d.connectedAt)}'),
                 children: [
                   ListTile(
-                    title: Text('${tr(s, 'uploaded')}: ${sizeText(d.uploaded)}'),
-                    subtitle: Text('${tr(s, 'downloaded')}: ${sizeText(d.downloaded)}'),
+                    title: Text('${translate.uploaded}: ${sizeText(d.uploaded)}'),
+                    subtitle: Text('${translate.downloaded}: ${sizeText(d.downloaded)}'),
                   ),
                   if (d.transferFile.isNotEmpty)
                     ListTile(
@@ -93,9 +94,9 @@ class DevicesWidgetState extends State<DevicesWidget> {
                     children: [
                       TextButton.icon(
                         icon: const Icon(Icons.link_off_rounded),
-                        label: Text(tr(s, 'disconnect')),
+                        label: Text(translate.disconnect),
                         onPressed: () async {
-                          if (await confirm(context, trf(s, 'confirmDisconnect', {'ip': d.ip}), s))
+                          if (await confirm(context, translate.format('confirmDisconnect', {'ip': d.ip}), s))
                             await s.disconnect(d.id);
                         },
                       ),

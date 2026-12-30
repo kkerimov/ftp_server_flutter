@@ -1,4 +1,4 @@
-package com.example.ftp_server;
+package com.example.ftp_server.config;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -6,20 +6,20 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
-final class ServerConfig {
-    final List<UserAccount> users = new ArrayList<>();
-    final List<Share> shares = new java.util.concurrent.CopyOnWriteArrayList<>();
-    int port, passiveFrom, passiveTo, maxClients, maxTransfers, idleSeconds;
-    String username, password, welcome, overwrite, uploadUri;
-    long maxUploadBytes, uploadBytesPerSecond, downloadBytesPerSecond;
-    String allowedCidrs, blockedCidrs;
-    volatile Share uploadFolder;
-    JSONObject anonymousPermissions;
-    boolean anonymous, upload, download, delete, rename, mkdir, rmdir, list, cwd, resume, includePreviousUploadFiles;
-    boolean ftps;
-    String pkcs12Uri, pkcs12Password;
+public final class ServerConfig {
+    public final List<UserAccount> users = new ArrayList<>();
+    public final List<Share> shares = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public int port, passiveFrom, passiveTo, maxClients, maxTransfers, idleSeconds;
+    public String username, password, welcome, overwrite, uploadUri;
+    public long maxUploadBytes, uploadBytesPerSecond, downloadBytesPerSecond;
+    public String allowedCidrs, blockedCidrs;
+    public volatile Share uploadFolder;
+    public JSONObject anonymousPermissions;
+    public boolean anonymous, upload, download, delete, rename, mkdir, rmdir, list, cwd, resume, includePreviousUploadFiles;
+    public boolean ftps;
+    public String pkcs12Uri, pkcs12Password;
 
-    static ServerConfig parse(String input) throws Exception {
+    public static ServerConfig parse(String input) throws Exception {
         JSONObject j = new JSONObject(input);
         ServerConfig c = new ServerConfig();
         c.port = j.optInt("port", 2121);
@@ -84,18 +84,18 @@ final class ServerConfig {
         return c;
     }
 
-    static Share parseUpload(JSONObject j) throws Exception {
+    public static Share parseUpload(JSONObject j) throws Exception {
         if (j == null || j.optString("uri", "").isEmpty()) return null;
         if (!j.optBoolean("tree", false)) throw new IllegalArgumentException("Upload folder must be a folder");
         return new Share("Uploads", j.getString("uri"), true);
     }
 
-    UserAccount account(String username) {
+    public UserAccount account(String username) {
         for (UserAccount u : users) if (u.username.equals(username)) return u;
         return null;
     }
 
-    boolean permitted(String operation, UserAccount account, boolean guest) {
+    public boolean permitted(String operation, UserAccount account, boolean guest) {
         if (guest) {
             if (anonymousPermissions != null) {
                 boolean def = operation.equals("upload") || operation.equals("download")
@@ -151,11 +151,11 @@ final class ServerConfig {
         return account == null ? fallback : account.allows(operation, fallback);
     }
 
-    synchronized void setUploadFolder(String json) throws Exception {
+    public synchronized void setUploadFolder(String json) throws Exception {
         uploadFolder = json == null || json.isEmpty() ? null : parseUpload(new JSONObject(json));
     }
 
-    synchronized void replaceShares(JSONArray a) throws Exception {
+    public synchronized void replaceShares(JSONArray a) throws Exception {
         List<Share> next = new ArrayList<>();
         if (a != null) for (int i = 0; i < a.length(); i++) {
             JSONObject s = a.getJSONObject(i);
@@ -174,26 +174,26 @@ final class ServerConfig {
         shares.addAll(next);
     }
 
-    static final class UserAccount {
-        final String username, password;
-        final JSONObject permissions;
+    public static final class UserAccount {
+        public final String username, password;
+        public final JSONObject permissions;
 
-        UserAccount(String username, String password, JSONObject permissions) {
+        public UserAccount(String username, String password, JSONObject permissions) {
             this.username = username;
             this.password = password;
             this.permissions = permissions;
         }
 
-        boolean allows(String permission, boolean fallback) {
+        public boolean allows(String permission, boolean fallback) {
             return permissions.optBoolean(permission, fallback);
         }
     }
 
-    static final class Share {
-        final String name, uri;
-        final boolean tree;
+    public static final class Share {
+        public final String name, uri;
+        public final boolean tree;
 
-        Share(String name, String uri, boolean tree) {
+        public Share(String name, String uri, boolean tree) {
             this.name = name;
             this.uri = uri;
             this.tree = tree;

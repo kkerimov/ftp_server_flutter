@@ -1,4 +1,4 @@
-package com.example.ftp_server;
+package com.example.ftp_server.storage;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -17,27 +17,27 @@ import javax.crypto.spec.GCMParameterSpec;
 /**
  * Stores widget state and encrypted server configuration in Android Keystore.
  */
-final class WidgetConfigStore {
+public final class WidgetConfigStore {
     private static final String NAME = "ftp_widget_options";
     private static final String KEY = "ftp-widget-config-key";
 
-    static boolean isPro(Context c) {
+    public static boolean isPro(Context c) {
         return c.getSharedPreferences(NAME, Context.MODE_PRIVATE).getBoolean("isPro", false);
     }
 
-    static boolean isSetupComplete(Context c) {
+    public static boolean isSetupComplete(Context c) {
         return c.getSharedPreferences(NAME, Context.MODE_PRIVATE).getBoolean("setupComplete", false);
     }
 
-    static boolean hasUploadFolder(Context c) {
+    public static boolean hasUploadFolder(Context c) {
         return c.getSharedPreferences(NAME, Context.MODE_PRIVATE).getBoolean("hasUploadFolder", false);
     }
 
-    static int port(Context c) {
+    public static int port(Context c) {
         return c.getSharedPreferences(NAME, Context.MODE_PRIVATE).getInt("port", 2121);
     }
 
-    static boolean isFtps(Context c) {
+    public static boolean isFtps(Context c) {
         return c.getSharedPreferences(NAME, Context.MODE_PRIVATE).getBoolean("ftps", false);
     }
 
@@ -54,7 +54,7 @@ final class WidgetConfigStore {
         return gen.generateKey();
     }
 
-    static void save(Context c, boolean isPro, boolean setupComplete, boolean hasUploadFolder,
+    public static void save(Context c, boolean isPro, boolean setupComplete, boolean hasUploadFolder,
                      int port, boolean ftps, String config) {
         SharedPreferences.Editor editor = c.getSharedPreferences(NAME, Context.MODE_PRIVATE).edit()
                 .putBoolean("isPro", isPro)
@@ -78,7 +78,7 @@ final class WidgetConfigStore {
         editor.apply();
     }
 
-    static String loadConfig(Context c) {
+    public static String loadConfig(Context c) {
         if (!isPro(c)) return null;
         SharedPreferences p = c.getSharedPreferences(NAME, Context.MODE_PRIVATE);
         String data = p.getString("payload", null);

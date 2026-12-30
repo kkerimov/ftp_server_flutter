@@ -1,4 +1,7 @@
-package com.example.ftp_server;
+package com.example.ftp_server.network;
+
+import com.example.ftp_server.FtpService;
+import com.example.ftp_server.storage.ReconnectStore;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -19,7 +22,7 @@ import androidx.core.content.ContextCompat;
  * Monitors Wi-Fi and hotspot connectivity changes so the server can reconnect
  * automatically only when it was stopped by a network interruption.
  */
-final class NetworkWatcher {
+public final class NetworkWatcher {
     private static final String ACTION_WIFI_AP_STATE_CHANGED = "android.net.wifi.WIFI_AP_STATE_CHANGED";
     private static final Handler main = new Handler(Looper.getMainLooper());
 
@@ -50,7 +53,7 @@ final class NetworkWatcher {
         }
     };
 
-    static synchronized void startWaiting(Context context) {
+    public static synchronized void startWaiting(Context context) {
         if (context == null) return;
         appContext = context.getApplicationContext();
         if (registered) return;
@@ -103,7 +106,7 @@ final class NetworkWatcher {
         main.postDelayed(pollRunnable, 3000);
     }
 
-    static synchronized void stopWaiting() {
+    public static synchronized void stopWaiting() {
         registered = false;
         main.removeCallbacks(pollRunnable);
         Context ctx = appContext;
