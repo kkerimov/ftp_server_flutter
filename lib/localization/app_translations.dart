@@ -154,7 +154,6 @@ class AppTranslations {
   String get defaultCredentials => _t(en: 'Default credentials (Pro required to change)', az: 'Standart məlumatlar (Dəyişmək üçün Pro lazımdır)', tr: 'Varsayılan bilgiler (Değiştirmek için Pro gerekir)', ru: 'Стандартные данные (для смены нужен Pro)');
   String get monthly => _t(en: 'Monthly', az: 'Aylıq', tr: 'Aylık', ru: 'Ежемесячно');
   String get lifetime => _t(en: 'Lifetime', az: 'Ömürlük', tr: 'Ömür boyu', ru: 'Навсегда');
-  String get buyLater => _t(en: 'Purchases coming soon', az: 'Alışlar tezliklə', tr: 'Satın alma yakında', ru: 'Покупки скоро');
   String get refresh => _t(en: 'Refresh', az: 'Yenilə', tr: 'Yenile', ru: 'Обновить');
   String get ip => _t(en: 'Client IP', az: 'Müştəri IP-si', tr: 'İstemci IP', ru: 'IP клиента');
   String get status => _t(en: 'Status', az: 'Status', tr: 'Durum', ru: 'Состояние');
@@ -283,9 +282,8 @@ class AppTranslations {
   String get pinsDoNotMatch => _t(en: 'PINs did not match. Try again.', az: 'PIN-lər uyğun gəlmədi. Yenidən cəhd edin.', tr: 'PIN’ler eşleşmedi. Tekrar deneyin.', ru: 'PIN-коды не совпадают. Попробуйте снова.');
   String get proTitle => _t(en: 'FTP & FTPS Server Pro', az: 'FTP & FTPS Server Pro', tr: 'FTP & FTPS Sunucusu Pro', ru: 'FTP & FTPS Сервер Pro');
   String get proDescription => _t(en: 'More clients, multiple FTP accounts, fine-grained permissions, IP access rules, transfer limits, custom profiles, advanced logs and scheduled operations.', az: 'Daha çox müştəri, birdən çox FTP hesabı, dəqiq icazələr, IP giriş qaydaları, ötürmə limitləri, fərdi profillər, təkmil jurnallar və planlı əməliyyatlar.', tr: 'Daha fazla istemci, birden çok FTP hesabı, ayrıntılı izinler, IP erişim kuralları, aktarım sınırları, özel profiller, gelişmiş günlükler ve zamanlanmış işlemler.', ru: 'Больше клиентов, несколько FTP-аккаунтов, гибкие права, правила IP-доступа, лимиты передачи, профили, расширенный журнал и операции по расписанию.');
-  String get monthlyPrice => _t(en: r'$1.99 / month', az: r'$1.99 / ay', tr: r'$1.99 / ay', ru: r'$1.99 / мес.');
-  String get lifetimePrice => _t(en: r'$8.00 · one-time', az: r'$8.00 · birdəfəlik', tr: r'$8.00 · tek seferlik', ru: r'$8.00 · разово');
-  String get proBillingNotice => _t(en: '{buyLater}. Billing is not connected and no purchase button activates Pro. All users remain on Free until a verified entitlement provider is implemented.', az: '{buyLater}. Ödəniş sistemi qoşulmayıb və heç bir alış düyməsi Pro-nu aktivləşdirmir. Təsdiqlənmiş abunəlik sistemi tətbiq olunana qədər bütün istifadəçilər Pulsuz versiyada qalır.', tr: '{buyLater}. Ödeme sistemi bağlı değil ve hiçbir satın alma düğmesi Pro’yu etkinleştirmez. Doğrulanmış bir abonelik sağlayıcısı eklenene kadar tüm kullanıcılar Ücretsiz sürümde kalır.', ru: '{buyLater}. Оплата не подключена, и ни одна кнопка покупки не активирует Pro. Все пользователи остаются на бесплатной версии до подключения проверенного сервиса покупок.');
+  String get monthlyPrice => _t(en: r'$0.99 / month', az: r'$0.99 / ay', tr: r'$0.99 / ay', ru: r'$0.99 / мес.');
+  String get lifetimePrice => _t(en: r'$7.99 · one-time', az: r'$7.99 · birdəfəlik', tr: r'$7.99 · tek seferlik', ru: r'$7.99 · разово');
   String get aboutTechStack => _t(en: 'Flutter UI • Native Java FTP service • Android 7+', az: 'Flutter UI • Native Java FTP xidməti • Android 7+', tr: 'Flutter UI • Yerel Java FTP hizmeti • Android 7+', ru: 'Flutter UI • Нативная служба FTP на Java • Android 7+');
   String get aboutDisclaimer => _t(en: 'Standard FTP is not encrypted. Explicit FTPS includes a built-in certificate or supports your own PKCS#12 certificate. This app must be tested on Android devices before production release.', az: 'Standart FTP şifrələnmir. Açıq FTPS daxili sertifikat ehtiva edir və ya öz PKCS#12 sertifikatınızı dəstəkləyir. Bu tətbiq buraxılışdan əvvəl Android cihazlarında sınaqdan keçirilməlidir.', tr: 'Standart FTP şifrelenmez. Açık FTPS yerleşik bir sertifika içerir veya kendi PKCS#12 sertifikanızı destekler. Bu uygulama yayından önce Android cihazlarda test edilmelidir.', ru: 'Обычный FTP не шифруется. Явный FTPS включает встроенный сертификат или поддерживает ваш собственный сертификат PKCS#12. Перед выпуском приложение необходимо протестировать на устройствах Android.');
   String get loadedProfile => _t(en: 'Loaded profile: {name}', az: 'Profil yükləndi: {name}', tr: 'Profil yüklendi: {name}', ru: 'Профиль загружен: {name}');
@@ -466,7 +464,6 @@ class AppTranslations {
       case 'defaultCredentials': return defaultCredentials;
       case 'monthly': return monthly;
       case 'lifetime': return lifetime;
-      case 'buyLater': return buyLater;
       case 'refresh': return refresh;
       case 'ip': return ip;
       case 'status': return status;
@@ -597,7 +594,6 @@ class AppTranslations {
       case 'proDescription': return proDescription;
       case 'monthlyPrice': return monthlyPrice;
       case 'lifetimePrice': return lifetimePrice;
-      case 'proBillingNotice': return proBillingNotice;
       case 'aboutTechStack': return aboutTechStack;
       case 'aboutDisclaimer': return aboutDisclaimer;
       case 'loadedProfile': return loadedProfile;
